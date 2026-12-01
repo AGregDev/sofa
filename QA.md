@@ -287,6 +287,11 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
   replaced the installed 2.3.2: Installed apps shows 2.4.0, the installed file is the setup's,
   the Start menu shortcut and the start-with-Windows entry point at it, and Sofa 2.4.0 started
   from it. B4 not rerun.
+- Linux, in the workflow (run 46576658660): 84 of 84 PASS, clippy and tests PASS. Home: 38.2 MB
+  resident, 32.7 MB after giving memory back; first frame in 55 ms. The first runs on the
+  branch found two things, both fixed before release: SIGTERM ended Sofa with exit 143 without
+  saving (Q6; the signals were blocked after single_instance had started a thread), and the QA
+  helper that returns to the first tile could press Esc there and open the quick menu (G1, G3).
 
 ### 2.3.2 (2026-11-28)
 
