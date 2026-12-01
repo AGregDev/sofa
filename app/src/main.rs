@@ -78,6 +78,9 @@ const WM_QA_RUN: u32 = 0x8000 + 10;
 /// QA only: the sleep timer ends in a minute (its warning shows at once).
 #[cfg(windows)]
 const WM_QA_SLEEP: u32 = 0x8000 + 13;
+/// QA only: the focused library tile stands for the program of window `wparam`, open already.
+#[cfg(windows)]
+const WM_QA_OPEN: u32 = 0x8000 + 18;
 
 thread_local! {
     pub(crate) static START: Instant = Instant::now();
@@ -244,6 +247,7 @@ fn ours(msg: u32) -> bool {
             | WM_QA_TRIM
             | WM_QA_RUN
             | WM_QA_SLEEP
+            | WM_QA_OPEN
             | gfx::WM_IMAGE
             | input::WM_PAD_HOME
             | input::WM_PAD_INPUT
@@ -446,6 +450,13 @@ fn handle(hwnd: HWND, msg: u32, w: usize, l: isize) -> Option<LRESULT> {
             with_app(|app| {
                 app.qa_sleep_soon();
                 app.animating(t);
+                log_state(app);
+            });
+            Some(LRESULT(0))
+        }
+        WM_QA_OPEN if qa() => {
+            with_app(|app| {
+                app.qa_open(w as isize);
                 log_state(app);
             });
             Some(LRESULT(0))

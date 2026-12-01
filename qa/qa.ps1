@@ -407,6 +407,22 @@ Key Home  # PS on Home: the quick menu opens, and Running drops apps that closed
 Check 'R3 A closed app loses its card' ((State).running -eq '0') "running $((State).running)"
 Key Home
 
+# A library tile whose program is open already (a tester's RecompLauncher): it switches to that
+# window, with a Running card, instead of starting the program again.
+$stand = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Normal', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Sofa QA open app'; `$f.ShowDialog()" -PassThru
+$win = [IntPtr]::Zero
+for ($i = 0; $i -lt 40 -and $win -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $stand.Refresh(); $win = $stand.MainWindowHandle }
+[QaWin]::PostMessage($script:h, 0x8000 + 18, $win, [IntPtr]0) | Out-Null
+Start-Sleep -Milliseconds 300
+$openTile = (State).tile
+Key Enter 1 500
+$s = State
+Check 'R6 A tile whose program is open switches to it, no second start' ($s.layer -eq 'none' -and $s.running -eq '1' -and $s.resume -eq "done:$([int64]$win)") "$($openTile): layer $($s.layer), running $($s.running), $($s.resume)"
+Stop-Process -Id $stand.Id -Force
+Start-Sleep -Milliseconds 400
+Key Home
+Key Home
+
 # ---------- One Sofa at a time ----------
 $second = Start-Process $Exe -ArgumentList '--qa', '--size', '1600x900' -PassThru
 $gone = $second.WaitForExit(4000)

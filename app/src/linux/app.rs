@@ -388,6 +388,12 @@ impl Runner {
                     log_state(app);
                 }
             }
+            "open" => {
+                if let (Some(app), Ok(h)) = (self.app.as_mut(), rest.trim().parse::<isize>()) {
+                    app.qa_open(h);
+                    log_state(app);
+                }
+            }
             "run" | "ps" => {
                 if let (Some(app), Ok(h)) = (self.app.as_mut(), rest.trim().parse::<isize>()) {
                     let win = shell::window(h);

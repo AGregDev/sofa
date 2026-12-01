@@ -46,6 +46,9 @@ pub struct Item {
     pub install_path: Option<String>,
     /// A program whose icon stands in for missing art (RecompLauncher games, the browser).
     pub icon_from: Option<PathBuf>,
+    /// The program that runs for this item (`norm_path`): a Start menu shortcut's target, a
+    /// RecompLauncher game's own program. Its windows are this item's.
+    pub exe: Option<String>,
     pub project: Option<String>,
     pub confirm: bool,
     pub favorite: bool,
@@ -209,6 +212,7 @@ fn scan_steam(root: &Path) -> Vec<Item> {
                 glyph: None,
                 install_path: install,
                 icon_from: None,
+                exe: None,
                 project: None,
                 confirm: false,
                 favorite: false,
@@ -282,7 +286,9 @@ fn scan_recomp(cache: &Path) -> Vec<Item> {
             art,
             color: None,
             glyph: None,
-            install_path: Some(path.to_lowercase()),
+            install_path: Some(norm_path(path)),
+            // The game runs as its own program, not as the launcher.
+            exe: game_exe.as_ref().map(|e| norm_path(&e.to_string_lossy())),
             icon_from: game_exe,
             project,
             confirm: false,
@@ -364,10 +370,20 @@ pub fn categorize_start(name: &str, app_id: &str) -> &'static str {
     }
 }
 
+/// A Start menu entry as `cache\startmenu.json` lists it.
+struct StartEntry {
+    name: String,
+    id: String,
+    icon: Option<PathBuf>,
+    /// The category a desktop entry gives itself (Linux only).
+    category: Option<String>,
+    /// The program the entry starts (since 2.4; older caches and Linux leave it out).
+    exe: Option<String>,
+}
+
 /// Start menu apps as Sofa last listed them (`cache\startmenu.json`, from `startmenu::scan`;
-/// before the first scan finishes, Sofa 1.x's `cache\startapps.json`), with the category a
-/// desktop entry gives itself (Linux only).
-fn start_apps(cache: &Path) -> Vec<(String, String, Option<PathBuf>, Option<String>)> {
+/// before the first scan finishes, Sofa 1.x's `cache\startapps.json`).
+fn start_apps(cache: &Path) -> Vec<StartEntry> {
     let text = std::fs::read_to_string(cache.join("startmenu.json")).or_else(|_| std::fs::read_to_string(cache.join("startapps.json")));
     let Ok(text) = text else { return vec![] };
     let Ok(Value::Array(list)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { return vec![] };
@@ -377,9 +393,40 @@ fn start_apps(cache: &Path) -> Vec<(String, String, Option<PathBuf>, Option<Stri
             let id = a.get("appId")?.as_str()?.to_owned();
             let icon = a.get("icon").and_then(Value::as_str).map(PathBuf::from).filter(|p| p.exists());
             let category = a.get("category").and_then(Value::as_str).map(str::to_owned);
-            Some((name, id, icon, category))
+            let exe = a.get("exe").and_then(Value::as_str).map(str::to_owned);
+            Some(StartEntry { name, id, icon, category, exe })
         })
         .collect()
+}
+
+/// A program's path as Sofa compares them: lower case, without a trailing separator, and with
+/// Windows' separators on Windows (RecompLauncher may write `C:/Games/...`).
+pub fn norm_path(p: &str) -> String {
+    let s = p.trim().to_lowercase();
+    let s = if cfg!(windows) { s.replace('/', "\\") } else { s };
+    s.trim_end_matches(std::path::MAIN_SEPARATOR).to_owned()
+}
+
+/// A Start menu ID that is a program's own path (`{6D809377-...}\Foo\foo.exe` is under Program
+/// Files), as that path; None for app IDs (`com.recomplauncher.app`) and other files.
+fn exe_of_id(id: &str) -> Option<String> {
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let windir = env("SystemRoot");
+    let known: [(&str, String); 5] = [
+        ("{6D809377-6AF0-444B-8957-A3773F02200E}", env("ProgramFiles")),
+        ("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", env("ProgramFiles(x86)")),
+        ("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}", format!("{windir}\\System32")),
+        ("{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}", format!("{windir}\\SysWOW64")),
+        ("{F38BF404-1D43-42F2-9305-67DE0B28FC23}", windir.clone()),
+    ];
+    let mut path = id.to_owned();
+    if let Some((guid, rest)) = id.split_once('\\')
+        && let Some((_, dir)) = known.iter().find(|(g, _)| g.eq_ignore_ascii_case(guid))
+    {
+        path = format!("{dir}\\{rest}");
+    }
+    let p = norm_path(&path);
+    (p.ends_with(".exe") && p.contains(['\\', '/'])).then_some(p)
 }
 
 // ---------- Streaming + system ----------
@@ -415,10 +462,13 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
     items.extend(scan_recomp(cache));
     let game_paths: Vec<String> = items.iter().filter_map(|i| i.install_path.clone()).collect();
     let mut seen_names = HashSet::new();
-    for (name, id, icon, hint) in start_apps(cache) {
+    for StartEntry { name, id, icon, category: hint, exe } in start_apps(cache) {
         let lid = id.to_lowercase();
-        // Sofa's own shortcut: Sofa is already open.
-        if lid.starts_with("steam:") || lid.ends_with("\\sofa.exe") || game_paths.iter().any(|p| lid.starts_with(p.as_str())) {
+        let exe = exe.map(|e| norm_path(&e)).or_else(|| exe_of_id(&id));
+        let in_game = |p: &str| game_paths.iter().any(|g| p.starts_with(&format!("{g}{}", std::path::MAIN_SEPARATOR)));
+        // Sofa's own shortcut (Sofa is already open), and shortcuts to a game Steam or
+        // RecompLauncher already lists.
+        if lid.starts_with("steam:") || lid.ends_with("\\sofa.exe") || exe.as_deref().is_some_and(|e| e.ends_with("\\sofa.exe") || in_game(e)) || game_paths.iter().any(|p| lid.starts_with(p.as_str())) {
             continue;
         }
         let name = friendly_name(&name, &id);
@@ -441,6 +491,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             glyph: None,
             install_path: None,
             icon_from: None,
+            exe,
             project: None,
             confirm: false,
             favorite: false,
@@ -466,6 +517,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             glyph: None,
             install_path: None,
             icon_from,
+            exe: None,
             project: None,
             confirm: false,
             favorite: false,
@@ -485,6 +537,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             glyph: Some(key),
             install_path: None,
             icon_from: None,
+            exe: None,
             project: None,
             confirm,
             favorite: false,
@@ -526,36 +579,33 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
     (root, items)
 }
 
+/// Program names too common to say which app they are (many launchers ship a `launcher.exe`).
+const GENERIC_EXES: [&str; 14] = [
+    "launcher.exe", "game.exe", "start.exe", "update.exe", "setup.exe", "app.exe", "java.exe", "javaw.exe", "python.exe", "pythonw.exe", "cmd.exe", "powershell.exe", "explorer.exe", "applicationframehost.exe",
+];
+
+fn file_name(p: &str) -> &str {
+    p.rsplit(['\\', '/']).next().unwrap_or(p)
+}
+
 /// Which library item a running program belongs to, from its executable path. A port of 1.x's
-/// `identify` (main.js): install folders first, then Start menu entries, then the name.
+/// `identify` (main.js), in order: a game's install folder, the item's own program (a Start
+/// menu shortcut's target or the entry's own path, a RecompLauncher game's file), a Store
+/// package, a program file of the same name as exactly one item's (an app that updates itself
+/// into a new folder), then the app's name.
 pub fn identify(items: &[Item], exe: &str) -> Option<usize> {
-    let e = exe.to_lowercase();
+    let e = norm_path(exe);
     if e.is_empty() {
         return None;
     }
-    let env = |k: &str| std::env::var(k).unwrap_or_default();
-    let windir = env("SystemRoot");
-    let known: [(&str, String); 5] = [
-        ("{6D809377-6AF0-444B-8957-A3773F02200E}", env("ProgramFiles")),
-        ("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", env("ProgramFiles(x86)")),
-        ("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}", format!("{windir}\\System32")),
-        ("{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}", format!("{windir}\\SysWOW64")),
-        ("{F38BF404-1D43-42F2-9305-67DE0B28FC23}", windir.clone()),
-    ];
     for (i, it) in items.iter().enumerate() {
         if it.install_path.as_ref().is_some_and(|p| e.starts_with(&format!("{p}{}", std::path::MAIN_SEPARATOR))) {
             return Some(i);
         }
-        let Launch::AppsFolder(id) = &it.launch else { continue };
-        let mut path = id.clone();
-        if let Some((guid, rest)) = id.split_once('\\')
-            && let Some((_, dir)) = known.iter().find(|(g, _)| g.eq_ignore_ascii_case(guid))
-        {
-            path = format!("{dir}\\{rest}");
-        }
-        if path.to_lowercase() == e {
+        if it.exe.as_deref() == Some(e.as_str()) {
             return Some(i);
         }
+        let Launch::AppsFolder(id) = &it.launch else { continue };
         // Store apps: Name_publisher!App lives under \WindowsApps\Name_..._publisher\.
         if let Some((pkg, _)) = id.split_once('!')
             && let Some((name, publisher)) = pkg.rsplit_once('_')
@@ -565,9 +615,25 @@ pub fn identify(items: &[Item], exe: &str) -> Option<usize> {
             return Some(i);
         }
     }
+    // The same program file in another folder (Discord's shortcut names Discord.exe; it runs
+    // from app-1.0.9\Discord.exe), when exactly one item has it.
+    let file = file_name(&e);
+    if !GENERIC_EXES.contains(&file) {
+        let mut same = items.iter().enumerate().filter(|(_, it)| it.exe.as_deref().is_some_and(|x| file_name(x) == file));
+        if let (Some((i, _)), None) = (same.next(), same.next()) {
+            return Some(i);
+        }
+    }
     // Last resort: the program is named like the app (discord.exe is Discord).
     let base: String = Path::new(&e).file_stem().map(|s| s.to_string_lossy().chars().filter(char::is_ascii_alphanumeric).collect()).unwrap_or_default();
     items.iter().position(|it| it.source == "start" && base.len() > 2 && it.name.to_lowercase().chars().filter(char::is_ascii_alphanumeric).collect::<String>() == base)
+}
+
+/// Whether a window whose program started at `started` (epoch ms) is what Sofa launched at `at`
+/// (a launcher, whose window may show long after the launch screen went): its program started
+/// after the launch (2 s of clock slack allowed), and the launch was less than a minute ago.
+pub fn launched_by(at: f64, started: Option<f64>, now: f64) -> bool {
+    now - at < 60_000.0 && started.is_some_and(|t| t >= at - 2000.0)
 }
 
 /// A Start menu app by the program's own name (its file description): Start menu entries
@@ -597,6 +663,7 @@ mod tests {
             glyph: None,
             install_path: None,
             icon_from: None,
+            exe: None,
             project: None,
             confirm: false,
             favorite: false,
@@ -617,5 +684,66 @@ mod tests {
         assert_eq!(identify_name(&items, "Firefox Private Browsing"), None, "hidden entries never name a card");
         assert_eq!(identify_name(&items, "VS"), None, "too short to trust");
         assert_eq!(identify_name(&items, ""), None);
+    }
+
+    /// A path written with `\`, as this system writes it.
+    fn p(s: &str) -> String {
+        s.replace('\\', std::path::MAIN_SEPARATOR_STR)
+    }
+
+    fn with_exe(mut it: Item, exe: &str) -> Item {
+        it.exe = Some(norm_path(&p(exe)));
+        it
+    }
+
+    fn game(id: &str, name: &str, folder: &str, exe: Option<&str>) -> Item {
+        let mut it = start_item(name, id, "games");
+        it.id = id.into();
+        it.source = if id.starts_with("steam:") { "steam" } else { "recomp" };
+        it.launch = Launch::Url(String::new());
+        it.install_path = Some(norm_path(&p(folder)));
+        it.exe = exe.map(|e| norm_path(&p(e)));
+        it
+    }
+
+    /// The tester's report (2026-11-28): RecompLauncher open, its tile started it again. Its
+    /// Start menu entry is an app ID; the shortcut's program is what runs.
+    #[test]
+    fn open_programs_are_matched_to_their_items() {
+        let items = vec![
+            game("steam:1", "Some Steam Game", r"D:\SteamLibrary\steamapps\common\Some Game", None),
+            game("recomp:zelda64recomp", "Majora's Mask", r"C:\Games\Zelda64Recomp", Some(r"C:\Games\Zelda64Recomp\bin\Zelda64Recompiled.exe")),
+            with_exe(start_item("RecompLauncher", "com.recomplauncher.app", "games"), r"C:\Users\Me\AppData\Local\RecompLauncher\recomplauncher.exe"),
+            with_exe(start_item("Discord", "com.squirrel.Discord.Discord", "apps"), r"C:\Users\Me\AppData\Local\Discord\Discord.exe"),
+            with_exe(start_item("Riot Client", "Riot.Launcher", "games"), r"C:\Riot\launcher.exe"),
+            with_exe(start_item("Other Launcher", "Other.Launcher", "games"), r"C:\Other\launcher.exe"),
+        ];
+        let id = |exe: &str| identify(&items, &p(exe));
+        assert_eq!(id(r"C:\Users\Me\AppData\Local\RecompLauncher\RecompLauncher.exe"), Some(2), "a shortcut's program, any case");
+        assert_eq!(id(r"C:\Games\Zelda64Recomp\bin\Zelda64Recompiled.exe"), Some(1), "a RecompLauncher game runs as itself, not as the launcher");
+        assert_eq!(id(r"D:\SteamLibrary\steamapps\common\Some Game\x64\game.exe"), Some(0), "a program in a game's folder");
+        assert_eq!(id(r"C:\Users\Me\AppData\Local\Discord\app-1.0.9\Discord.exe"), Some(3), "the same program in a new folder");
+        assert_eq!(id(r"C:\Riot\launcher.exe"), Some(4), "the exact path still wins for a common name");
+        assert_eq!(id(r"C:\Elsewhere\launcher.exe"), None, "a common name alone says nothing");
+        assert_eq!(id(r"C:\Windows\notepad.exe"), None);
+        assert_eq!(id(""), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn recomp_folders_written_with_slashes_still_match() {
+        let items = vec![game("recomp:mm", "Majora's Mask", "C:/Games/MM/", Some("C:/Games/MM/MM.exe"))];
+        assert_eq!(identify(&items, r"C:\Games\MM\MM.exe"), Some(0));
+        assert_eq!(identify(&items, r"C:\Games\MM\saves\other.exe"), Some(0));
+    }
+
+    #[test]
+    fn a_window_is_what_sofa_launched_only_if_it_started_after() {
+        let at = 1_000_000.0;
+        assert!(launched_by(at, Some(at + 5_000.0), at + 6_000.0), "the launcher's window, 5 s later");
+        assert!(launched_by(at, Some(at - 1_000.0), at + 6_000.0), "clock slack");
+        assert!(!launched_by(at, Some(at - 60_000.0), at + 6_000.0), "open before the launch");
+        assert!(!launched_by(at, Some(at + 5_000.0), at + 61_000.0), "too long after");
+        assert!(!launched_by(at, None, at + 1_000.0), "no start time, no guess");
     }
 }

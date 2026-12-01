@@ -402,6 +402,29 @@ state
 c 'R3 A closed app loses its card' '[ "${S[running]:-}" = 0 ]' "running ${S[running]:-}"
 key Home
 
+# A library tile whose program is open already (a tester's RecompLauncher): it switches to that
+# window, with a Running card, instead of starting the program again.
+xmessage -name sofaqa -title 'Sofa QA open app' 'Sofa QA open app' > /dev/null 2>&1 &
+STAND=$!
+WIN=""
+for _ in $(seq 1 40); do
+  WIN=$(xwininfo -root -tree 2> /dev/null | awk '/"Sofa QA open app"/ {print $1; exit}')
+  [ -n "$WIN" ] && break
+  sleep 0.25
+done
+WIN=$((${WIN:-0}))
+ctl "open $WIN"
+pause 300
+state
+OPEN_TILE=${S[tile]:-}
+key Enter 1 500
+state
+c 'R6 A tile whose program is open switches to it, no second start' '[ "${S[layer]:-}" = none ] && [ "${S[running]:-}" = 1 ] && [ "${S[resume]:-}" = "done:$WIN" ]' "$OPEN_TILE: layer ${S[layer]:-}, running ${S[running]:-}, ${S[resume]:-}"
+kill "$STAND" 2> /dev/null
+pause 400
+key Home
+key Home
+
 # ---------- One Sofa at a time ----------
 "$EXE" --qa --size 1600x900 > /dev/null 2>&1 &
 SECOND=$!

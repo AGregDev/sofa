@@ -76,6 +76,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | R3 | A closed app loses its card (PS on Home checks the cards before the quick menu opens) |
 | R4 | Select held on a Running card: the app waits until it is released |
 | R5 | Released, the app comes forward (a game given the focus with ✕ down reads a fresh press) |
+| R6 | A library tile whose program is open already (QA message 0x8000 + 18 makes the focused tile stand for a stand-in window's program, as RecompLauncher's shortcut stands for `recomplauncher.exe`) switches to that window with a Running card: no launch screen, no second start |
 | O1 | A second start hands over to the first and exits |
 | P1 | Memory on Home under 150 MB |
 | P2 | Idle CPU under 1 % of a core |
@@ -97,7 +98,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | --- | --- |
 | `crates/vdf` | The Rust VDF parser against 172 cases recorded from the original JavaScript (`tests/cases.jsonl`) |
 | `crates/steam` | G1 to G15: the Steam settings editor, on a made-up `localconfig.vdf` in a temp folder, never a real Steam install |
-| `app` | DualSense output reports (USB and Bluetooth layout, CRC-32, a mute-LED-only report leaves the lightbar alone), colour from art, sound output names and kinds, player names, Spotify's PKCE challenge (RFC 7636's example), sign-in answer parsing and Client IDs, Start menu matching |
+| `app` | DualSense output reports (USB and Bluetooth layout, CRC-32, a mute-LED-only report leaves the lightbar alone), colour from art, sound output names and kinds, player names, Spotify's PKCE challenge (RFC 7636's example), sign-in answer parsing and Client IDs, Start menu matching, open programs matched to their items (a shortcut's program, a RecompLauncher game's own file, a game's folder, the same program in a new folder, common names such as `launcher.exe` never alone) and to what Sofa launched |
 
 G1 to G15: a file without the key reads as on; turning it off adds the key with 0 and
 changes nothing else; a file with the setting on reads 1; turning it off replaces only
@@ -181,7 +182,7 @@ Linux differs:
 | ID | On Linux |
 | --- | --- |
 | L1 | The desktop entries are listed in the background (`cache/startmenu.json`): the run adds three made-up ones (a game, a player, an app) to its own `XDG_DATA_DIRS`, and the game must be in Games with its SVG icon drawn to a PNG |
-| R1 to R5 | The stand-in window is an `xmessage` |
+| R1 to R6 | The stand-in window is an `xmessage` (R6: the control pipe's `open <window>`) |
 | P1 to P4 | Resident memory (`VmRSS`), CPU time and threads from `/proc` |
 | Q5 | The session ending (SIGTERM) saves and quits |
 | Q6 | Quit Sofa and SIGTERM in turn, 20 times: exit code 0 each time |

@@ -119,8 +119,13 @@ unsafe fn write_png(wic: &IWICImagingFactory, bmp: &IWICBitmap, out: &Path) -> R
 
 const GENERIC_WRITE_ACCESS: u32 = 0x4000_0000;
 
-/// Every Start menu entry: (name, AppID as `shell:AppsFolder\<AppID>` opens it).
-fn enumerate() -> Vec<(String, String)> {
+/// `System.Link.TargetParsingPath` (PKEY_Link_TargetParsingPath): the program a shortcut starts.
+const LINK_TARGET: windows::Win32::Foundation::PROPERTYKEY = windows::Win32::Foundation::PROPERTYKEY { fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25), pid: 2 };
+
+/// Every Start menu entry: (name, AppID as `shell:AppsFolder\<AppID>` opens it, the program its
+/// shortcut starts). Entries with an app ID of their own (RecompLauncher's
+/// `com.recomplauncher.app`, Discord, Chrome) name their program only through the shortcut.
+fn enumerate() -> Vec<(String, String, Option<String>)> {
     let mut out = Vec::new();
     // SAFETY: shell enumeration on objects owned here; returned strings freed with
     // CoTaskMemFree after copying.
@@ -147,14 +152,25 @@ fn enumerate() -> Vec<(String, String)> {
             {
                 id = id[i + 1..].to_owned();
             }
-            out.push((name, id));
+            let exe = item
+                .cast::<IShellItem2>()
+                .ok()
+                .and_then(|i2| i2.GetString(&LINK_TARGET).ok())
+                .and_then(|p| {
+                    let s = p.to_string().ok();
+                    CoTaskMemFree(Some(p.0 as _));
+                    s
+                })
+                .filter(|s| s.to_lowercase().ends_with(".exe"));
+            out.push((name, id, exe));
         }
     }
     out
 }
 
 /// Lists the Start menu, extracts missing icons, and writes `cache\startmenu.json`
-/// (`[{ name, appId, icon }]`). Run on a background thread.
+/// (`[{ name, appId, icon, exe }]`; `exe`, new in 2.4, is left out when the entry starts no
+/// program file). Run on a background thread.
 pub fn scan(cache: &Path) -> usize {
     // SAFETY: COM for this thread, for the shell and WIC calls.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
@@ -162,10 +178,14 @@ pub fn scan(cache: &Path) -> usize {
     let apps = enumerate();
     let list: Vec<Value> = apps
         .iter()
-        .map(|(name, id)| {
+        .map(|(name, id, exe)| {
             let png: PathBuf = icons.join(format!("app-{}.png", hash(id)));
             let icon = save_icon(&format!("shell:AppsFolder\\{id}"), &png).then(|| png.to_string_lossy().to_string());
-            json!({ "name": name, "appId": id, "icon": icon })
+            let mut entry = json!({ "name": name, "appId": id, "icon": icon });
+            if let Some(exe) = exe {
+                entry["exe"] = Value::from(exe.as_str());
+            }
+            entry
         })
         .collect();
     let n = list.len();

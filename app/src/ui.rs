@@ -573,6 +573,11 @@ pub struct App {
     frames_on: bool,
     /// An Xbox (XInput) pad was connected this run: Game Bar's use of its button is offered.
     pub(crate) xbox: bool,
+    /// What Sofa last launched and when (epoch ms): a window nothing else names, from a program
+    /// started after that, is its Running card (`library::launched_by`).
+    launched: Option<(String, f64)>,
+    /// QA only: the stand-in window a library tile stands for (`qa_open`).
+    qa_window: Option<isize>,
 }
 
 const TABS: [(&str, &str); 7] = [("home", "Home"), ("games", "Games"), ("media", "Media"), ("music", "Music"), ("apps", "Apps"), ("social", "Social"), ("system", "System")];
@@ -673,6 +678,8 @@ impl App {
             fps: None,
             frames_on: false,
             xbox,
+            launched: None,
+            qa_window: None,
             tab: "home".into(),
             rows: Vec::new(),
             grid: false,
@@ -1197,7 +1204,19 @@ impl App {
         }
         // The streaming window Sofa opened is that service (YouTube), not "Google Chrome".
         let media = (self.shell.media == Some(w.hwnd)).then(|| self.media_item.as_ref().and_then(|id| self.items.iter().position(|it| &it.id == id))).flatten();
-        let item = media.or_else(|| library::identify(&self.items, &w.exe)).or_else(|| library::identify_name(&self.items, &w.app));
+        let mut item = media.or_else(|| library::identify(&self.items, &w.exe)).or_else(|| library::identify_name(&self.items, &w.app));
+        if self.qa && item.is_none() && self.qa_window == Some(w.hwnd) {
+            item = self.items.iter().position(|it| it.exe.as_deref() == Some(library::norm_path(&w.exe).as_str()));
+        }
+        // A window nothing names, whose program started after Sofa launched something: what Sofa
+        // launched (a launcher that starts another program, a game whose files live elsewhere).
+        if item.is_none()
+            && let Some((id, at)) = self.launched.clone()
+            && library::launched_by(at, shell::started(w.hwnd), epoch_ms())
+        {
+            item = self.items.iter().position(|it| it.id == id);
+            self.launched = None;
+        }
         if strict && item.is_none() {
             return false;
         }
@@ -1294,9 +1313,7 @@ impl App {
         // window instead of starting it again. Some apps answer a second start badly (Spotify asks
         // to force-close itself when its first copy is slow to reply), and Steam answers a game
         // that runs already by switching to it while ✕ is still down.
-        if !self.qa
-            && let Some(h) = self.window_of(&it)
-        {
+        if let Some(h) = self.window_of(i) {
             if self.add_running(shell::window(h), false) && !self.layers_hold_items() {
                 self.rebuild(true);
             }
@@ -1324,20 +1341,42 @@ impl App {
         self.start(i, now);
     }
 
-    /// The open window of a library item that has no Running card: an app's own program, or a
-    /// program in a game's folder.
-    fn window_of(&self, it: &Item) -> Option<isize> {
-        // A desktop entry: the window of the program it starts.
+    /// The open window of library item `i` when it has no Running card: a window a Running card
+    /// would give to this item (`library::identify`: a program in a game's folder, a Start menu
+    /// shortcut's program, a RecompLauncher game's own file, the app's name). A QA run looks only
+    /// at the stand-in window it was given (`qa_open`), never at the person's own.
+    fn window_of(&self, i: usize) -> Option<isize> {
+        let it = &self.items[i];
+        if matches!(it.launch, Launch::Web { .. } | Launch::System { .. }) {
+            return None;
+        }
+        // A desktop entry: the window of the program it starts, by its class.
         #[cfg(target_os = "linux")]
-        if let Launch::AppsFolder(id) = &it.launch {
-            return crate::linux::desktop::window_for(std::path::Path::new(id));
+        if !self.qa
+            && let Launch::AppsFolder(id) = &it.launch
+            && let Some(h) = crate::linux::desktop::window_for(std::path::Path::new(id))
+        {
+            return Some(h);
         }
-        if let Launch::AppsFolder(id) = &it.launch {
-            let name = std::path::Path::new(id).file_name().map(|n| n.to_string_lossy().to_lowercase()).filter(|n| n.ends_with(".exe"))?;
-            return shell::find_window(&name);
+        let windows = if self.qa { self.qa_window.into_iter().filter(|&h| shell::alive(h)).collect() } else { shell::top_windows() };
+        windows.into_iter().filter(|&h| h != self.shell.sofa).find(|&h| {
+            let exe = shell::exe_of(shell::pid(h));
+            if self.qa {
+                // The stand-in's program may also be in the Start menu (PowerShell): only the
+                // item it was given counts.
+                return self.items[i].exe.as_deref() == Some(library::norm_path(&exe).as_str());
+            }
+            library::identify(&self.items, &exe).or_else(|| library::identify_name(&self.items, &shell::window(h).app)) == Some(i)
+        })
+    }
+
+    /// QA only: the focused library tile stands for the program of window `h` (a stand-in, as
+    /// RecompLauncher's shortcut stands for `recomplauncher.exe`), as if that program were open.
+    pub fn qa_open(&mut self, h: isize) {
+        if let Some(Tile::Item(i)) = self.focused_tile().cloned() {
+            self.items[i].exe = Some(library::norm_path(&shell::exe_of(shell::pid(h))));
+            self.qa_window = Some(h);
         }
-        let dir = format!("{}{}", it.install_path.as_ref()?, std::path::MAIN_SEPARATOR);
-        shell::top_windows().into_iter().find(|&h| h != self.shell.sofa && shell::exe_of(shell::pid(h)).to_lowercase().starts_with(&dir))
     }
 
     fn start(&mut self, i: usize, now: f64) {
@@ -1368,6 +1407,9 @@ impl App {
             };
         if ok {
             sound::play(Sound::Launch);
+            if matches!(it.launch, Launch::Url(_) | Launch::AppsFolder(_) | Launch::Exec { .. }) {
+                self.launched = Some((it.id.clone(), epoch_ms()));
+            }
             self.store.map_mut("recent").insert(it.id.clone(), Value::from(epoch_ms()));
             self.store.flush();
             self.items[i].last_played = epoch_ms();
