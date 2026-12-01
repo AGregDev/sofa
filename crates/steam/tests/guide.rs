@@ -54,3 +54,33 @@ fn g8_to_g15_fixing() {
     assert!(!steam::status(&dir.join("nope"), &closed).installed, "G15 a missing Steam is reported, not guessed");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn g16_a_linux_steam_is_found_and_fixed() {
+    // A Linux Steam folder has steam.sh and no steam.exe (2.3 saw no Steam there at all).
+    let dir = std::env::temp_dir().join(format!("sofa-steam-test-linux-{}", std::process::id()));
+    let cfg = dir.join("userdata").join("7").join("config");
+    std::fs::create_dir_all(&cfg).expect("temp folder");
+    std::fs::write(cfg.join("localconfig.vdf"), with_key("1")).expect("write config");
+    std::fs::write(dir.join("steam.sh"), b"").expect("fake steam.sh");
+    let closed = || false;
+    let s = steam::status(&dir, &closed);
+    assert!(s.installed && s.accounts == 1 && !s.off, "G16 status finds a Linux Steam's account");
+    assert_eq!(steam::fix(&dir, false, &closed), steam::Fix::Changed { restarted: false }, "G16 and turns the setting off");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn g17_steam_is_asked_through_its_own_command() {
+    let windows = std::env::temp_dir().join(format!("sofa-steam-test-windows-{}", std::process::id()));
+    std::fs::create_dir_all(&windows).expect("temp folder");
+    std::fs::write(windows.join("steam.exe"), b"").expect("fake steam.exe");
+    assert_eq!(steam::command_for(&windows), (windows.join("steam.exe"), vec![]), "G17 Windows: steam.exe");
+    let flatpak = std::path::Path::new("/home/me/.var/app/com.valvesoftware.Steam/.local/share/Steam");
+    assert_eq!(steam::command_for(flatpak), (PathBuf::from("flatpak"), vec!["run".to_owned(), "com.valvesoftware.Steam".to_owned()]), "G17 Flatpak");
+    let snap = std::path::Path::new("/home/me/snap/steam/common/.local/share/Steam");
+    assert_eq!(steam::command_for(snap), (PathBuf::from("snap"), vec!["run".to_owned(), "steam".to_owned()]), "G17 Snap");
+    let native = std::path::Path::new("/home/me/.local/share/Steam");
+    assert_eq!(steam::command_for(native), (PathBuf::from("steam"), vec![]), "G17 native: the steam command");
+    let _ = std::fs::remove_dir_all(&windows);
+}

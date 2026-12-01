@@ -200,12 +200,22 @@ so glibc 2.31 or later.
 
 ## Constraints we live with
 
-- **Steam** also listens to the PS button while its "Guide button focuses Steam"
-  setting is on. Sofa turns that setting off itself: silently while Steam is closed,
-  or after asking while Steam is open, because Steam must restart to pick it up.
-  Until then Sofa pushes Steam back down whenever it grabs the screen.
+- **Steam** also listens to the PS button and the Xbox button while its "Guide button
+  focuses Steam" setting is on (`Controller_CheckGuideButton`, one per Steam account; it
+  covers every kind of pad, XInput ones included, and no other Steam setting opens Big
+  Picture on that button). Sofa turns it off for every account itself: silently while Steam
+  is closed, or after asking while Steam is open, because Steam must restart to pick it up.
+  Until then both answer the button, and Sofa pushes Steam back down as soon as it comes
+  forward, so Steam may show for a moment. Before 2.4 the Linux build never found Steam to
+  change it (fixed: it looked for `steam.exe`).
 - **Windows and Linux only.** Sofa is built on Win32, Direct2D and DirectWrite on Windows, and
   on X11 (EWMH), evdev and freedesktop.org's interfaces on Linux (see "Linux (2.3)").
+- **Supported setups.** Windows 10 and 11 on the PC itself: `Sofa-Setup-<version>.exe`. Linux
+  on the PC itself (Ubuntu, Debian, Arch-based; X11, or Wayland with XWayland):
+  `Sofa-Setup-<version>-x86_64.AppImage`. Windows in a virtual machine works as on Windows, as
+  far as the machine passes the controller and the screen through. Sofa for Windows under Wine
+  or Proton is not supported (its window, foreground and controller code talk to Windows
+  itself); on Linux, use the Linux build.
 - **Unsigned.** SmartScreen warns on first run until the file has a reputation.
 
 ## Quality bar

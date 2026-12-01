@@ -97,7 +97,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | Crate | What it checks |
 | --- | --- |
 | `crates/vdf` | The Rust VDF parser against 172 cases recorded from the original JavaScript (`tests/cases.jsonl`) |
-| `crates/steam` | G1 to G15: the Steam settings editor, on a made-up `localconfig.vdf` in a temp folder, never a real Steam install |
+| `crates/steam` | G1 to G17: the Steam settings editor, on a made-up `localconfig.vdf` in a temp folder, never a real Steam install |
 | `app` | DualSense output reports (USB and Bluetooth layout, CRC-32, a mute-LED-only report leaves the lightbar alone), colour from art, sound output names and kinds, player names, Spotify's PKCE challenge (RFC 7636's example), sign-in answer parsing and Client IDs, Start menu matching, open programs matched to their items (a shortcut's program, a RecompLauncher game's own file, a game's folder, the same program in a new folder, common names such as `launcher.exe` never alone) and to what Sofa launched |
 
 G1 to G15: a file without the key reads as on; turning it off adds the key with 0 and
@@ -106,7 +106,9 @@ the value; Windows line endings are kept; a file it cannot verify is refused; st
 finds the account with the setting on; with Steam open and no permission to restart
 it, nothing changes; with Steam closed the fix writes the file; the original is kept as
 a backup; no temp file is left behind; running it again changes nothing; status then
-reports it off; a missing Steam is reported, not guessed.
+reports it off; a missing Steam is reported, not guessed; a Linux Steam folder (`steam.sh`,
+no `steam.exe`) is found and fixed (G16); Steam is asked through its own command: `steam.exe`,
+Flatpak's `flatpak run com.valvesoftware.Steam`, Snap's `snap run steam`, or `steam` (G17).
 
 ## 3. Build, install, uninstall
 

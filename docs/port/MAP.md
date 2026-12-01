@@ -16,7 +16,7 @@ under Sofa's launch screen, ADR-010 Linux). Terms:
 | Original | Rust | State | Proof |
 | --- | --- | --- | --- |
 | `src/vdf.js` | `crates/vdf` | done | rust-anything gate passed; 172/172 recorded cases replayed by `cargo test` |
-| `src/steamguide.js` | `crates/steam` | done (by hand, ADR-008) | G1 to G15 in `crates/steam/tests/guide.rs` |
+| `src/steamguide.js` | `crates/steam` | done (by hand, ADR-008) | G1 to G17 in `crates/steam/tests/guide.rs` |
 | `src/library.js` | `app/src/library.rs` | done (by hand) | QA H1, L1; same `cache\` files |
 | `src/store.js` | `app/src/store.rs` | done (by hand), same keys and defaults | QA W4, C3 to C7, Q4 |
 | `src/social.js` | `app/src/social.rs` | done (by hand) | unit tests (secrets, base64, form encoding); read live against Discord with a 1.x sign-in |

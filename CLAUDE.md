@@ -15,7 +15,7 @@ $env:Path = "$env:USERPROFILE\.cargo\bin;C:\tools\winlibs\mingw64\bin;$env:Path"
 $env:CARGO_TARGET_DIR = "$env:LOCALAPPDATA\sofa-build\target"
 cargo build --release                                   # target\release\sofa.exe
 & "$env:CARGO_TARGET_DIR\release\sofa.exe" --windowed   # 1600x900 window; full screen without the flag
-cargo test --workspace                                  # VDF recorded cases, Steam editor G1-G15
+cargo test --workspace                                  # VDF recorded cases, Steam editor G1-G17
 cargo clippy --workspace --all-targets                  # must stay at zero warnings
 powershell -NoProfile -ExecutionPolicy Bypass -File qa\qa.ps1   # automated QA, exit 0 = all pass
 ```

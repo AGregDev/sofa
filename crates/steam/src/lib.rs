@@ -107,8 +107,43 @@ pub enum Fix {
 /// Whether steam.exe is running. Tests pass their own check.
 pub type IsRunning<'a> = &'a dyn Fn() -> bool;
 
+/// Whether a Steam client lives in this folder: `steam.exe` on Windows, `steam.sh` on Linux
+/// (the native, Flatpak and Snap folders all have it). Until 2.4 only `steam.exe` counted, so
+/// on Linux the fix always found no Steam.
+fn installed(steam_root: &Path) -> bool {
+    steam_root.join("steam.exe").exists() || steam_root.join("steam.sh").exists()
+}
+
+/// How to ask the Steam that owns this folder to do something (`-shutdown`, `-silent`): its own
+/// program on Windows; on Linux the command its package installs, since a Flatpak or Snap
+/// Steam runs in a sandbox its `steam.sh` cannot be started from outside of.
+pub fn command_for(steam_root: &Path) -> (PathBuf, Vec<String>) {
+    let exe = steam_root.join("steam.exe");
+    if exe.exists() {
+        return (exe, vec![]);
+    }
+    let root = steam_root.to_string_lossy().replace('\\', "/");
+    if root.contains("/.var/app/com.valvesoftware.Steam/") {
+        return (PathBuf::from("flatpak"), vec!["run".into(), "com.valvesoftware.Steam".into()]);
+    }
+    if root.contains("/snap/steam/") {
+        return (PathBuf::from("snap"), vec!["run".into(), "steam".into()]);
+    }
+    (PathBuf::from("steam"), vec![])
+}
+
+/// Runs Steam's own command with one more argument (native Linux: `steam.sh` when `steam` is not
+/// on the PATH).
+fn ask_steam(steam_root: &Path, arg: &str) {
+    let (program, mut args) = command_for(steam_root);
+    args.push(arg.into());
+    if Command::new(&program).args(&args).spawn().is_err() && program == Path::new("steam") {
+        let _ = Command::new(steam_root.join("steam.sh")).arg(arg).spawn();
+    }
+}
+
 pub fn status(steam_root: &Path, is_running: IsRunning) -> Status {
-    if !steam_root.join("steam.exe").exists() {
+    if !installed(steam_root) {
         return Status { installed: false, accounts: 0, off: false, running: false };
     }
     let files = config_files(steam_root);
@@ -117,7 +152,7 @@ pub fn status(steam_root: &Path, is_running: IsRunning) -> Status {
 }
 
 /// Turns the setting off for every account. With `restart`, a running Steam is shut down
-/// (`steam.exe -shutdown`), changed, and started again in the background (`-silent`).
+/// (`-shutdown`, `command_for`), changed, and started again in the background (`-silent`).
 pub fn fix(steam_root: &Path, restart: bool, is_running: IsRunning) -> Fix {
     let s = status(steam_root, is_running);
     if !s.installed {
@@ -129,12 +164,11 @@ pub fn fix(steam_root: &Path, restart: bool, is_running: IsRunning) -> Fix {
     if s.off {
         return Fix::AlreadyOff;
     }
-    let exe = steam_root.join("steam.exe");
     if s.running {
         if !restart {
             return Fix::Running;
         }
-        let _ = Command::new(&exe).arg("-shutdown").spawn();
+        ask_steam(steam_root, "-shutdown");
         let until = Instant::now() + Duration::from_secs(45);
         while is_running() {
             if Instant::now() > until {
@@ -150,7 +184,7 @@ pub fn fix(steam_root: &Path, restart: bool, is_running: IsRunning) -> Fix {
         }
     }
     if s.running {
-        let _ = Command::new(&exe).arg("-silent").spawn();
+        ask_steam(steam_root, "-silent");
     }
     Fix::Changed { restarted: s.running }
 }
