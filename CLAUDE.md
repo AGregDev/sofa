@@ -71,7 +71,7 @@ pipe (`$TMPDIR/sofa-qa/control`) that `qa/qa.sh` drives.
 | `app/src/draw.rs` | what both renderers share: Rect, Color, Fit, the art's tone, SVG path data walked into either renderer's paths |
 | `app/build.rs` | icon and version resource through windres (Windows targets only) |
 | `app/src/linux/` | Linux. Picked in `main.rs` in place of the Windows file: `gfx.rs` (tiny-skia into softbuffer, same API), `platform.rs`, `audio.rs` (`pactl`), `media.rs` (MPRIS over zbus), `install.rs` (AppImage, desktop entry, autostart), `startmenu.rs` (desktop entries, `--scan` only). Shared by those: `app.rs` (winit X11 window, loop, single instance, QA pipe, signals), `text.rs` (Figtree with swash, DirectWrite-like layout), `x11.rs` (EWMH, XTest, clipboard), `wm.rs` (what `shell.rs` asks of the window manager), `pads.rs` (evdev, hidraw), `desktop.rs` (desktop entries, icon themes), `proc.rs` (`/proc`, Wine paths), `net.rs` (ureq + rustls), `secret.rs` (AES-GCM, key file), `pulse.rs` (sounds), `clock.rs` |
-| `qa/qa.sh` | the Linux QA run (the same 76 checks) |
+| `qa/qa.sh` | the Linux QA run (the same 84 checks) |
 | `packaging/linux/` | the AppImage's desktop entry and `build-appimage.sh` |
 | `crates/vdf` | Steam's VDF parser, ported with rust-anything (172 recorded cases in `tests/`) |
 | `crates/steam` | turns off "Guide button focuses Steam" in each account's `localconfig.vdf` |

@@ -170,6 +170,16 @@ These need a person, a TV and a controller.
 | M25 | A game in the background (Assassin's Creed IV): ✕ on its Running card, Resume in its menu, and Stay awake on the sleep warning bring it back without the game reading the press (the character does not jump) |
 | M26 | Performance: CPU, GPU and video memory agree with Task Manager. With Show on screen, start a DirectX game: the overlay stays over it (borderless or windowed), over Sofa when PS brings it back, and over the desktop; its FPS agrees with the game's own counter or Game Bar's. The same for a Vulkan and an OpenGL game (an emulator counts), on an NVIDIA card too if there is one: the FPS shows, and is not doubled. Without Performance Log Users, Allow shows Windows' prompt, and after signing in again the frame rate shows |
 
+New in 2.4:
+
+| ID | Check |
+| --- | --- |
+| M27 | RecompLauncher open before Sofa starts: ✕ on its tile (Jump back in or Games) brings RecompLauncher's window forward with a Running card, no launch screen and no second copy. The same for a RecompLauncher game started from the launcher (its tile switches to the game), and for Discord opened from the desktop |
+| M28 | Xbox pad, Steam open, its "Guide button focuses Steam" on: Guide brings Sofa forward and Steam goes back down at once; Fix it now restarts Steam, and after that Guide opens only Sofa (Big Picture and the overlay stay shut) |
+| M29 | Keyboard only, no controller connected: the hint bar shows Esc; Esc on Home's first tile opens the quick menu, the arrows reach Power, Enter opens it, and Quit Sofa quits; Esc elsewhere goes back; Esc in the menu closes it |
+| M30 | Quit Sofa from Settings and from the quick menu's Power, ten times: no crash dialog, and Event Viewer (Windows Logs, Application) has no new Sofa.exe error 1000 |
+| M31 | Each theme on the TV from the couch: text readable, the focused tile clear, Paper usable in a bright room, OLED black where the TV is black; switching draws at once |
+
 ## 6. Linux
 
 ### Automated UI run: `qa/qa.sh`
@@ -178,7 +188,7 @@ These need a person, a TV and a controller.
 xvfb-run -a -s "-screen 0 1920x1080x24" bash qa/qa.sh target/release/sofa shots/linux
 ```
 
-The same 76 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
+The same 84 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
 (`.github/workflows/linux.yml`) on every push under Xvfb. Sofa runs with `--qa --size
 1600x900`: its own folder in `$TMPDIR/sofa-qa`, no window-manager watch, nothing launched,
 installed or changed outside that folder. The run drives it through the QA control pipe
@@ -245,6 +255,30 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 | LM18 | Performance: an NVIDIA card (proprietary driver) and an AMD card show their use and video memory as `nvidia-smi` and `amdgpu_top` do; an Intel card says it is not reported. The overlay stays over a Proton game on GNOME (Wayland and Xorg) and KDE |
 
 ## Results
+
+### 2.4.0 (candidate, 2026-12-01, branch `release/2.4.0`)
+
+- Crash on quit: reproduced before the fix, a QA instance quit 20 times exited with 0x87A 20
+  times (Event Viewer: 87 Sofa.exe errors with that code since 2.0.0, faulting module
+  KERNELBASE.dll). After: Q6 20 of 20 exit code 0; a real instance (`--windowed --log`) closed
+  3 times, exit code 0, every worker thread joined.
+- Open programs: this PC's Start menu cache now names 73 of 138 entries' programs, among them
+  RecompLauncher (`com.recomplauncher.app` → `recomplauncher.exe`), Discord and League of
+  Legends. R6 PASS. M27 with the real RecompLauncher: not walked.
+- Steam: this PC's accounts already have `Controller_CheckGuideButton` 0; no other Guide key in
+  `localconfig.vdf` or `config.vdf`. G16 and G17 PASS. Linux Steam: unit tests only.
+- Unit tests (`cargo test --workspace`) and clippy on both targets: all PASS, no warnings (new:
+  open programs matched to items, slashes in RecompLauncher folders, launch attribution, every
+  theme's contrast, unknown themes, G16, G17).
+- Opt-in tests (`cargo test --bin sofa -- --ignored`): `frames_are_counted` PASS; the two
+  input-hold tests FAIL here, and fail the same way on 2.3.2's code: no window could be in
+  front during the run (foreground window 0), so F24 never reached a queue. To rerun with the
+  desktop in use.
+- Automated UI run: 84 of 84 PASS (new: E1 to E3, C10, G4, G5, R6, Q6), X1 included. Home:
+  66.2 MB working set, 85.5 MB private, 14 threads, 0 % idle CPU; 18.3 MB after giving memory
+  back; first frame in 72 ms. The installed 2.3.2 with the same script: 67.3 MB, 84.7 MB,
+  14 threads, 18.0 MB.
+- Not walked yet: M1 to M31, B2 and B3 for this version, and the Linux LB and LM checks.
 
 ### 2.3.2 (2026-11-28)
 
