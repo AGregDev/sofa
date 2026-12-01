@@ -157,8 +157,14 @@ impl App {
             Key::L2 => ["L2", "LT", "ZL"],
             Key::R2 => ["R2", "RT", "ZR"],
             Key::Home => ["", "Guide", "Home"],
+            Key::Esc => ["Esc", "Esc", "Esc"],
         };
         t[kind]
+    }
+
+    /// The key that goes back: ○, or Esc while no controller is connected.
+    fn back_key(&self) -> Key {
+        if self.pad_connected() { Key::Circle } else { Key::Esc }
     }
 
     fn key_width(&mut self, k: Key) -> f32 {
@@ -876,13 +882,20 @@ impl App {
         }
         x = self.hint(Key::Square, "Search", x, cy, T2);
         self.hint(Key::Options, "Settings", x, cy, T2);
-        // Right: what works everywhere. Volume, and on Home the PS button's quick menu.
+        // Right: what works everywhere. Volume, and on Home the PS button's quick menu. Without
+        // a controller, Esc: the quick menu on Home's first tile, Back anywhere else.
         let volume_x = self.volume_hint(cy, 1.0);
-        if self.tab == "home" && self.input.ps_home {
-            let q = "Quick menu";
+        let right = if !self.pad_connected() {
+            Some((Key::Esc, if self.escape_opens_menu() { "Quick menu" } else { "Back" }))
+        } else if self.tab == "home" && self.input.ps_home {
+            Some((Key::Home, "Quick menu"))
+        } else {
+            None
+        };
+        if let Some((key, q)) = right {
             let qw = self.gfx.measure(q, 1.125 * r, 400).0;
-            let kw = self.key_width(Key::Home);
-            self.hint(Key::Home, q, volume_x - 2.25 * r - qw - 0.75 * r - kw, cy, T3);
+            let kw = self.key_width(key);
+            self.hint(key, q, volume_x - 2.25 * r - qw - 0.75 * r - kw, cy, T3);
         }
     }
 
@@ -999,7 +1012,7 @@ impl App {
             hx = self.hint(Key::R1, "Next", hx, hy, T2.alpha(p));
         }
         hx = self.hint(Key::Options, "Settings", hx, hy, T2.alpha(p));
-        self.hint(Key::Circle, "Close", hx, hy, T2.alpha(p));
+        self.hint(self.back_key(), "Close", hx, hy, T2.alpha(p));
         self.volume_hint(hy, p);
     }
 
@@ -1156,7 +1169,7 @@ impl App {
                     self.gfx.unclip();
                     let fy = h - 3.0 * r - 1.125 * r;
                     let fx = self.hint(Key::Cross, "Select", x + r, fy, T2);
-                    self.hint(Key::Circle, "Back", fx, fy, T2);
+                    self.hint(self.back_key(), "Back", fx, fy, T2);
                 }
                 Layer::Dialog { title, body, opts, focus } => {
                     self.gfx.fill(Rect::new(0.0, 0.0, w, h), SCRIM, 0.0);
@@ -1176,7 +1189,7 @@ impl App {
                     let hy = h - 2.5 * r;
                     let hx = self.hint(Key::Cross, "Select", 4.0 * r, hy, T2);
                     let back = if opts.iter().any(|o| matches!(o.act, Act::StayAwake)) { "Stay awake" } else { "Back" };
-                    self.hint(Key::Circle, back, hx, hy, T2);
+                    self.hint(self.back_key(), back, hx, hy, T2);
                 }
                 Layer::Launch { item, at } => self.draw_launch(item, at, now),
                 Layer::Keyboard(kb) => self.draw_keyboard(&kb),
@@ -1325,7 +1338,7 @@ impl App {
         x = self.hint(Key::Square, "Delete", x, hy, T2);
         x = self.hint(Key::Triangle, "Space", x, hy, T2);
         x = self.hint(Key::Options, "Done", x, hy, T2);
-        self.hint(Key::Circle, "Close", x, hy, T2);
+        self.hint(self.back_key(), "Close", x, hy, T2);
     }
 
     fn search_result(&mut self, rect: Rect, i: usize, focused: bool) {

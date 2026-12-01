@@ -63,6 +63,12 @@ state() {
   IFS='|' read -ra parts <<< "$line"
   for kv in "${parts[@]}"; do S["${kv%%=*}"]="${kv#*=}"; done
 }
+# Back to Home's first tile with nothing open. Esc is Back, but on that tile it opens the quick
+# menu, so it is pressed only when there is somewhere to go back from.
+first() {
+  state
+  if [ "${S[focus]:-}" != 0,0 ] || [ "${S[layer]:-}" != none ] || [ "${S[tab]:-}" != home ]; then key Esc; fi
+}
 setting() { jq -r "$1" "$JSON" 2> /dev/null; }
 override() { jq -r --arg t "$1" ".overrides[\$t]$2" "$JSON" 2> /dev/null; }
 shot() { # name [settle ms]
@@ -149,6 +155,17 @@ shot 03-home-row2
 key Esc
 state
 c 'H4 Back on Home returns to the first tile' '[ "${S[focus]:-}" = 0,0 ] && [ "${S[tab]:-}" = home ] && [ "${S[layer]:-}" = none ]' "${S[tab]:-} ${S[focus]:-} ${S[layer]:-}"
+# A keyboard and no controller: Esc on the first tile, with nothing left to go back from, opens
+# the quick menu (Quit and Power), and Esc closes it again.
+key Esc
+state
+c 'E1 Esc on Home opens the quick menu' '[ "${S[layer]:-}" = quick:music ]' "${S[layer]:-}"
+key Right 7
+state
+c 'E2 Power is reachable with the arrows' '[ "${S[layer]:-}" = quick:power ]' "${S[layer]:-}"
+key Esc
+state
+c 'E3 Esc in the quick menu closes it' '[ "${S[layer]:-}" = none ] && [ "${S[focus]:-}" = 0,0 ]' "${S[layer]:-} ${S[focus]:-}"
 
 # ---------- Quick menu (PS on Home) ----------
 # A QA run has a made-up track playing ("Night Drive"), made-up sound devices (a TV and
@@ -316,7 +333,7 @@ state
 c 'K5 Back closes the keyboard' '[ "${S[layer]:-}" = none ]' "${S[layer]:-}"
 
 # ---------- Item options ----------
-key Esc
+first
 state
 TILE=${S[tile]:-}
 if [[ "$TILE" == nav:* || "$TILE" == system:* || -z "$TILE" ]]; then
@@ -353,7 +370,7 @@ pause 400
 c 'I6 An empty name brings the original back' '[ "$(override "$TILE" "")" = null ]' "$TILE"
 
 # ---------- Launch ----------
-key Esc
+first
 state
 TILE=${S[tile]:-}
 key Enter 1 500
@@ -431,7 +448,7 @@ SECOND=$!
 c 'O1 A second start hands over to the first' 'gone "$SECOND" 4 && kill -0 "$PID"'
 
 # ---------- Memory and CPU ----------
-key Esc
+first
 sleep 3
 RSS=$(rss_mb "$PID")
 c 'P1 Memory on Home under 150 MB' 'awk "BEGIN{exit !($RSS < 150)}"' "resident $RSS MB"

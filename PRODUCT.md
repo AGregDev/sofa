@@ -87,6 +87,13 @@ to start a game or switch apps.
   (confirm and back swapped). Home button: PS, or Create + Options.
 - Search with an on-screen keyboard (Shift, Space, Delete, Paste, Clear, Done) or a
   physical keyboard; rename with the same keyboard.
+- **Keyboard**, for a PC without a controller: arrows move, Enter or Space selects, Esc or
+  Backspace goes back, F searches, M opens an item's options, O opens Settings, Q and E (or
+  `[` and `]`) change tabs, `-` and `=` change the volume, Home is the PS button, and
+  Ctrl+Alt+H brings Sofa back from anywhere (Windows). **Esc on Home** with nothing left to go
+  back from (the first tile, no menu open) opens the quick menu, so Quit and Power are a few
+  arrows and Enter away; Esc closes it again. Without a controller the hint bar shows Esc in
+  place of ○ and the PS button.
 - Streaming: YouTube in its TV interface, Netflix, Disney+, Prime Video, Crunchyroll and Twitch
   full screen in Edge, Chrome or Firefox (Automatic picks them in that order), each
   with Sofa's own browser profile. Sofa's launch screen stays up until the service is

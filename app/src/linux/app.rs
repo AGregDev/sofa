@@ -267,7 +267,12 @@ impl Runner {
             // A QA run reads only its own keys: someone playing with the controller during the
             // run must not make it drop them as that pad's presses.
             if let Some(a) = if app.qa { Some(a) } else { app.input.key(a, t) } {
-                app.action(a, t);
+                // Escape is Back, and on Home the quick menu (Quit and Power without a pad).
+                if a == Action::Back && k.key == Key::Named(NamedKey::Escape) {
+                    app.escape(t);
+                } else {
+                    app.action(a, t);
+                }
             }
             log_state(app);
         }

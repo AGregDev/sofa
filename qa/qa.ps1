@@ -101,6 +101,13 @@ function State {
   $s
 }
 
+# Back to Home's first tile with nothing open. Esc is Back, but on that tile it opens the quick
+# menu, so it is pressed only when there is somewhere to go back from.
+function First {
+  $s = State
+  if ($s.focus -ne '0,0' -or $s.layer -ne 'none' -or $s.tab -ne 'home') { Key Esc }
+}
+
 function Settings { Get-Content $json -Raw | ConvertFrom-Json }
 
 function Shot([string]$name, [int]$settle = 900) {
@@ -190,6 +197,15 @@ Shot '03-home-row2'
 Key Esc
 $s = State
 Check 'H4 Back on Home returns to the first tile' ($s.focus -eq '0,0' -and $s.tab -eq 'home' -and $s.layer -eq 'none') "$($s.tab) $($s.focus) $($s.layer)"
+# A keyboard and no controller: Esc on the first tile, with nothing left to go back from, opens
+# the quick menu (Quit and Power), and Esc closes it again.
+Key Esc
+Check 'E1 Esc on Home opens the quick menu' ((State).layer -eq 'quick:music') (State).layer
+Key Right 7
+Check 'E2 Power is reachable with the arrows' ((State).layer -eq 'quick:power') (State).layer
+Key Esc
+$s = State
+Check 'E3 Esc in the quick menu closes it' ($s.layer -eq 'none' -and $s.focus -eq '0,0') "$($s.layer) $($s.focus)"
 
 # ---------- Quick menu (PS on Home) ----------
 # A QA run has a made-up track playing ("Night Drive"), made-up sound devices (a TV and
@@ -336,7 +352,7 @@ Key Esc
 Check 'K5 Back closes the keyboard' ((State).layer -eq 'none') (State).layer
 
 # ---------- Item options ----------
-Key Esc
+First
 $tile = (State).tile
 if ($tile -like 'nav:*' -or $tile -like 'system:*' -or -not $tile) { Key Right; $tile = (State).tile }
 Key M
@@ -369,7 +385,7 @@ Start-Sleep -Milliseconds 400
 Check 'I6 An empty name brings the original back' ($null -eq (Settings).overrides.$tile) $tile
 
 # ---------- Launch ----------
-Key Esc
+First
 $tile = (State).tile
 Key Enter 1 500
 $s = State
@@ -429,7 +445,7 @@ $gone = $second.WaitForExit(4000)
 Check 'O1 A second start hands over to the first' ($gone -and -not $p.HasExited)
 
 # ---------- Memory and CPU ----------
-Key Esc
+First
 Start-Sleep -Seconds 3
 $p.Refresh()
 $ws = [math]::Round($p.WorkingSet64 / 1MB, 1); $priv = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)

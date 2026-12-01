@@ -332,6 +332,8 @@ pub(crate) enum Key {
     R2,
     /// The PS button (Guide on Xbox, Home on Nintendo).
     Home,
+    /// The keyboard's Escape, in place of ○ while no controller is connected.
+    Esc,
 }
 
 #[derive(Clone)]
@@ -1045,6 +1047,28 @@ impl App {
             }
             Action::Home | Action::VolUp | Action::VolDown => {}
         }
+    }
+
+    /// Escape on a keyboard: Back, except on Home with nothing left to go back from (no menu
+    /// open, the first tile), where it opens the quick menu, so Quit and Power are reachable
+    /// without a controller. In the menu it is Back, which closes it.
+    pub fn escape(&mut self, now: f64) {
+        if self.escape_opens_menu() {
+            self.dirty = true;
+            self.prune_running();
+            return self.quick_menu(now);
+        }
+        self.action(Action::Back, now);
+    }
+
+    pub(crate) fn escape_opens_menu(&self) -> bool {
+        self.layers.is_empty() && self.tab == "home" && (self.focus == (0, 0) || self.rows.is_empty())
+    }
+
+    /// A controller Sofa reads is connected (the hint bar names the PS button; without one, Esc).
+    /// A QA run draws the controller's hints, as its screenshots always did.
+    pub(crate) fn pad_connected(&self) -> bool {
+        self.qa || self.input.info().connected || self.input.xinput_active()
     }
 
     /// The PS button while Sofa is in front: anywhere else it goes Home; on Home it opens the

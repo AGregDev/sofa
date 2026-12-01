@@ -30,6 +30,9 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | H2 | Right moves along the row |
 | H3 | Down moves to the next row |
 | H4 | Back (○) on Home returns to the first tile |
+| E1 | A keyboard and no controller: Esc on Home's first tile, nothing open, opens the quick menu |
+| E2 | Power is reachable in it with the arrows |
+| E3 | Esc in the quick menu closes it |
 | U1 | PS on Home opens the quick menu, what is playing first (a made-up track in QA) |
 | U2 | ✕ pauses what is playing |
 | U3 | Right moves along the quick menu |
