@@ -64,11 +64,21 @@ state() {
   for kv in "${parts[@]}"; do S["${kv%%=*}"]="${kv#*=}"; done
 }
 # Back to Home's first tile with nothing open. Esc is Back, but on that tile it opens the quick
-# menu, so it is pressed only when there is somewhere to go back from.
+# menu, so it is pressed only when there is somewhere to go back from (and the menu, if it
+# opened, is closed with PS).
 first() {
-  pause 400 # the last key's state line first
-  state
-  if [ "${S[focus]:-}" != 0,0 ] || [ "${S[layer]:-}" != none ] || [ "${S[tab]:-}" != home ]; then key Esc; fi
+  local i
+  for i in 1 2 3 4; do
+    pause 400 # the last key's state line first
+    state
+    case "${S[layer]:-}" in quick:*)
+      key Home
+      continue
+      ;;
+    esac
+    if [ "${S[focus]:-}" = 0,0 ] && [ "${S[layer]:-}" = none ] && [ "${S[tab]:-}" = home ]; then return; fi
+    key Esc
+  done
 }
 setting() { jq -r "$1" "$JSON" 2> /dev/null; }
 override() { jq -r --arg t "$1" ".overrides[\$t]$2" "$JSON" 2> /dev/null; }

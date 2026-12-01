@@ -102,11 +102,16 @@ function State {
 }
 
 # Back to Home's first tile with nothing open. Esc is Back, but on that tile it opens the quick
-# menu, so it is pressed only when there is somewhere to go back from.
+# menu, so it is pressed only when there is somewhere to go back from (and the menu, if it
+# opened, is closed with PS).
 function First {
-  Start-Sleep -Milliseconds 400  # the last key's state line first
-  $s = State
-  if ($s.focus -ne '0,0' -or $s.layer -ne 'none' -or $s.tab -ne 'home') { Key Esc }
+  for ($i = 0; $i -lt 4; $i++) {
+    Start-Sleep -Milliseconds 400  # the last key's state line first
+    $s = State
+    if ($s.layer -like 'quick:*') { Key Home; continue }
+    if ($s.focus -eq '0,0' -and $s.layer -eq 'none' -and $s.tab -eq 'home') { return }
+    Key Esc
+  }
 }
 
 function Settings { Get-Content $json -Raw | ConvertFrom-Json }
