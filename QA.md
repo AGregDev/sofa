@@ -283,6 +283,10 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
   with Steam open), M1, M16, M17 and M23 (DualSense), M29 (keyboard only), M30 (ten quits, no
   new error in Event Viewer), M31 (themes on the TV), and the opt-in input-hold tests at the
   desktop. Not walked: the other M checks, and the Linux LB and LM checks.
+- Build, install: B1 to B3 PASS. `dist\Sofa-Setup-2.4.0.exe` (2.2 MB, version resource 2.4.0)
+  replaced the installed 2.3.2: Installed apps shows 2.4.0, the installed file is the setup's,
+  the Start menu shortcut and the start-with-Windows entry point at it, and Sofa 2.4.0 started
+  from it. B4 not rerun.
 
 ### 2.3.2 (2026-11-28)
 
