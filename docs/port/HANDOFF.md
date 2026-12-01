@@ -12,8 +12,8 @@ points to, then `../../CLAUDE.md`.
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
 - Sofa is a finished product from 2.3.0 on: a new release no longer deprecates the ones before
   it (the user's decision, 2026-11-28). The releases before 2.3.0 still say they are
-  deprecated, and so does 2.3.0's, marked before that decision; the README's "Versions" lists
-  2.3.0 and later as supported.
+  deprecated. 2.3.0's was marked before that decision; its title and banner were taken off on
+  2026-12-01. The README's "Versions" lists 2.3.0 and later as supported.
 - It installs itself (`Sofa-Setup-<version>.exe`), replaces Sofa 1.x keeping
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
