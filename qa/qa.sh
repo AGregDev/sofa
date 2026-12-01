@@ -290,11 +290,25 @@ key Enter
 c 'C3 Settings: Reduce motion switches on' '[ "$(setting .settings.motion)" = reduced ]' "$(setting .settings.motion)"
 key Enter
 c 'C4 Settings: and off again' '[ "$(setting .settings.motion)" = full ]' "$(setting .settings.motion)"
+# Theme: each preset in turn, saved and drawn at once; Home in each one for the screenshots.
+key Down
+THEMES=""
+for _ in 1 2 3 4 5; do
+  key Enter
+  T=$(setting .settings.theme)
+  THEMES="$THEMES${THEMES:+,}$T"
+  key Esc
+  shot "24-theme-$T" 700
+  key O
+  key Down 9 60
+done
+state
+c 'C10 Settings: Theme cycles through the presets (saved), drawn at once' '[ "$THEMES" = midnight,paper,oled,contrast,graphite ] && [ "${S[layer]:-}" = "sheet:Settings:9" ]' "$THEMES"
 key Down
 key Enter
 c 'C5 Settings: Show hidden apps' '[ "$(setting .settings.showHidden)" = true ]'
 key Enter
-key Up 7
+key Up 8
 key Enter
 c 'C6 Settings: Home button choice' '[ "$(setting .settings.homeButton)" = combo ]' "$(setting .settings.homeButton)"
 key Enter
@@ -471,9 +485,9 @@ c 'P5 Draws again after giving memory back' 'kill -0 "$PID" && [ "${S[focus]:-}"
 
 # ---------- Quit ----------
 key O
-key Down 12
+key Down 13
 state
-c 'Q1 Quit Sofa is the last setting' '[ "${S[layer]:-}" = "sheet:Settings:12" ]' "${S[layer]:-}"
+c 'Q1 Quit Sofa is the last setting' '[ "${S[layer]:-}" = "sheet:Settings:13" ]' "${S[layer]:-}"
 key Enter
 c 'Q2 Quit Sofa closes it' 'gone "$PID" 4'
 

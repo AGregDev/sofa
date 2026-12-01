@@ -115,6 +115,11 @@ to start a game or switch apps.
   on the same button). Text names the button on the controller in use (PS or Xbox button).
 - Interface sounds, reduced motion, notices (controller connected, battery low,
   Steam fixed).
+- **Theme** (Settings, ✕ steps through them, drawn at once): Graphite (Sofa's own), Midnight
+  (cool near-black, blue accent), Paper (light surfaces for a bright room), OLED (pure black)
+  and High contrast. Each keeps one accent for state and no decoration; text reads at 4.5:1 or
+  more on every surface. In Paper the hero keeps a dark wash behind its text, since games'
+  logos are made to sit on their art.
 - Go to desktop and Quit Sofa; Sleep, Restart, Shut down; Steam Big Picture;
   display, sound and Bluetooth settings.
 - Installs itself (one file, per user, no admin), replaces Sofa 1.x keeping its
@@ -240,4 +245,5 @@ Living room at night. Warm graphite (`#161513` base), cream text, one lamp-amber
 accent (`#f0a24b`) used for state only: the current tab, switches, progress, the
 running dot, the text caret. Game art supplies the colour. No gradients as
 decoration (scrims over art only, for legibility), no glows, no emoji. Figtree.
-Real controller keycaps for every hint.
+Real controller keycaps for every hint. The other themes (Settings, Theme) change these
+colours and nothing else; colours are defined once, in `THEMES` at the top of `ui.rs`.

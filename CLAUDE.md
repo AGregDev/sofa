@@ -156,12 +156,13 @@ pipe (`$TMPDIR/sofa-qa/control`) that `qa/qa.sh` drives.
 
 ## Design rules
 
-Warm graphite surfaces, one amber accent (`ACCENT`) for state only, colour from game art.
+Warm graphite surfaces, one amber accent (`theme().accent`) for state only, colour from game art.
 No decorative gradients (scrims over art are fine), no glows, no emoji, no uppercase
 tracked labels. Lucide-style 1.5 px line icons. Every hint is a real keycap (`keycap()`),
 and the hint bar shows only actions that work on the focused tile. Copy is plain: say what
 happens, no "please", no exclamation marks. Lay out in rem (screen height / 67.5); colours
-and the motion curve are defined once at the top of `ui.rs`.
+and the motion curve are defined once at the top of `ui.rs`: the presets in `THEMES` (Graphite is
+the default), read through `theme()`; a new preset must pass `themes_keep_text_readable`.
 
 ## Toolchain (Linux)
 

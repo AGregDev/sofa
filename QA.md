@@ -60,6 +60,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | C5 | Show hidden apps switches on |
 | C6, C7 | Home button: Create + Options, then PS again (saved) |
 | C9 | Controller light cycles: Game's colour, Amber, Off (saved as `controllerLight`) |
+| C10 | Theme cycles through Midnight, Paper, OLED, High contrast and back to Graphite (saved as `theme`), drawn at once; Home in each one is `shots\24-theme-<key>.png` |
 | C8 | Back closes Settings |
 | K1 | Square opens search |
 | K2 | Typing finds games and apps |
@@ -101,7 +102,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | --- | --- |
 | `crates/vdf` | The Rust VDF parser against 172 cases recorded from the original JavaScript (`tests/cases.jsonl`) |
 | `crates/steam` | G1 to G17: the Steam settings editor, on a made-up `localconfig.vdf` in a temp folder, never a real Steam install |
-| `app` | DualSense output reports (USB and Bluetooth layout, CRC-32, a mute-LED-only report leaves the lightbar alone), colour from art, sound output names and kinds, player names, Spotify's PKCE challenge (RFC 7636's example), sign-in answer parsing and Client IDs, Start menu matching, open programs matched to their items (a shortcut's program, a RecompLauncher game's own file, a game's folder, the same program in a new folder, common names such as `launcher.exe` never alone) and to what Sofa launched |
+| `app` | DualSense output reports (USB and Bluetooth layout, CRC-32, a mute-LED-only report leaves the lightbar alone), colour from art, sound output names and kinds, player names, Spotify's PKCE challenge (RFC 7636's example), sign-in answer parsing and Client IDs, Start menu matching, every theme's text at 4.5:1 or more on every surface, open programs matched to their items (a shortcut's program, a RecompLauncher game's own file, a game's folder, the same program in a new folder, common names such as `launcher.exe` never alone) and to what Sofa launched |
 
 G1 to G15: a file without the key reads as on; turning it off adds the key with 0 and
 changes nothing else; a file with the setting on reads 1; turning it off replaces only

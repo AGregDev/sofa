@@ -18,16 +18,150 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-pub(crate) const DEEP: Color = Color::hex(0x12110f);
-pub(crate) const BG: Color = Color::hex(0x161513);
-pub(crate) const CARD: Color = Color::hex(0x1c1a18);
-pub(crate) const RAISED: Color = Color::hex(0x262421);
-pub(crate) const T1: Color = Color::hex(0xefe9de);
-pub(crate) const T2: Color = Color::hex(0xaaa398);
-pub(crate) const T3: Color = Color::hex(0x8a847a);
-pub(crate) const ACCENT: Color = Color::hex(0xf0a24b);
-pub(crate) const INK: Color = Color::hex(0x1f1408);
-pub(crate) const LINE: Color = Color(0.937, 0.914, 0.871, 0.08);
+/// Sofa's colours: surfaces from the deepest (the quick menu's panel, keycap shadows) to the most
+/// raised, three text levels, the one accent (state only: the current tab, switches, progress,
+/// the running dot, the caret) and what is drawn on it, hairlines, and the dim behind dialogs.
+/// Game art supplies every other colour.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Theme {
+    /// Saved as `appearance.theme`.
+    pub key: &'static str,
+    pub name: &'static str,
+    pub deep: Color,
+    pub bg: Color,
+    pub card: Color,
+    pub raised: Color,
+    pub t1: Color,
+    pub t2: Color,
+    pub t3: Color,
+    pub accent: Color,
+    pub ink: Color,
+    pub line: Color,
+    pub scrim: Color,
+    /// The wash behind the hero's text on the left, and that text: the background and the
+    /// text colours in dark themes; dark in a light one, so light game logos still read.
+    pub hero_wash: Color,
+    pub hero_t1: Color,
+    pub hero_t2: Color,
+}
+
+/// The presets (Settings, Theme). Graphite is Sofa's own; the others keep its rules: plain
+/// surfaces, one accent for state, no gradients or glows. Text meets 4.5:1 on every surface
+/// (`themes_keep_text_readable`).
+pub(crate) const THEMES: [Theme; 5] = [
+    Theme {
+        key: "graphite",
+        name: "Graphite",
+        deep: Color::hex(0x12110f),
+        bg: Color::hex(0x161513),
+        card: Color::hex(0x1c1a18),
+        raised: Color::hex(0x262421),
+        t1: Color::hex(0xefe9de),
+        t2: Color::hex(0xaaa398),
+        // #8a847a until 2.4: 4.2:1 on raised surfaces (sheets' descriptions), under 4.5.
+        t3: Color::hex(0x948e84),
+        accent: Color::hex(0xf0a24b),
+        ink: Color::hex(0x1f1408),
+        line: Color(0.937, 0.914, 0.871, 0.08),
+        scrim: Color(0.04, 0.035, 0.03, 0.62),
+        hero_wash: Color::hex(0x161513),
+        hero_t1: Color::hex(0xefe9de),
+        hero_t2: Color::hex(0xaaa398),
+    },
+    // Cool near-black with a blue accent.
+    Theme {
+        key: "midnight",
+        name: "Midnight",
+        deep: Color::hex(0x0c0e12),
+        bg: Color::hex(0x101318),
+        card: Color::hex(0x161a20),
+        raised: Color::hex(0x1f242c),
+        t1: Color::hex(0xe6eaf0),
+        t2: Color::hex(0xa3abb7),
+        t3: Color::hex(0x8f98a7),
+        accent: Color::hex(0x5b9dff),
+        ink: Color::hex(0x07132a),
+        line: Color(0.902, 0.918, 0.941, 0.08),
+        scrim: Color(0.02, 0.03, 0.05, 0.62),
+        hero_wash: Color::hex(0x101318),
+        hero_t1: Color::hex(0xe6eaf0),
+        hero_t2: Color::hex(0xa3abb7),
+    },
+    // Light, warm paper for a bright room; the accent darkens so it still reads as state.
+    Theme {
+        key: "paper",
+        name: "Paper",
+        deep: Color::hex(0xe8e2d7),
+        bg: Color::hex(0xf3efe8),
+        card: Color::hex(0xfbf9f5),
+        raised: Color::hex(0xffffff),
+        t1: Color::hex(0x1f1b16),
+        t2: Color::hex(0x55504a),
+        t3: Color::hex(0x67605a),
+        accent: Color::hex(0xa65800),
+        ink: Color::hex(0xffffff),
+        line: Color(0.122, 0.106, 0.086, 0.12),
+        scrim: Color(0.12, 0.1, 0.08, 0.45),
+        hero_wash: Color::hex(0x1a1713),
+        hero_t1: Color::hex(0xf3efe8),
+        hero_t2: Color::hex(0xcfc8bd),
+    },
+    // Pure black: OLED screens switch those pixels off.
+    Theme {
+        key: "oled",
+        name: "OLED",
+        deep: Color::hex(0x000000),
+        bg: Color::hex(0x000000),
+        card: Color::hex(0x0c0c0b),
+        raised: Color::hex(0x1a1918),
+        t1: Color::hex(0xf2eee6),
+        t2: Color::hex(0xb0aaa0),
+        t3: Color::hex(0x9a948a),
+        accent: Color::hex(0xf0a24b),
+        ink: Color::hex(0x1f1408),
+        line: Color(0.949, 0.933, 0.902, 0.1),
+        scrim: Color(0.0, 0.0, 0.0, 0.72),
+        hero_wash: Color::hex(0x000000),
+        hero_t1: Color::hex(0xf2eee6),
+        hero_t2: Color::hex(0xb0aaa0),
+    },
+    // White on black, a bright accent and firm hairlines.
+    Theme {
+        key: "contrast",
+        name: "High contrast",
+        deep: Color::hex(0x000000),
+        bg: Color::hex(0x000000),
+        card: Color::hex(0x0a0a0a),
+        raised: Color::hex(0x1c1c1c),
+        t1: Color::hex(0xffffff),
+        t2: Color::hex(0xe8e8e8),
+        t3: Color::hex(0xd0d0d0),
+        accent: Color::hex(0xffc247),
+        ink: Color::hex(0x000000),
+        line: Color(1.0, 1.0, 1.0, 0.35),
+        scrim: Color(0.0, 0.0, 0.0, 0.8),
+        hero_wash: Color::hex(0x000000),
+        hero_t1: Color::hex(0xffffff),
+        hero_t2: Color::hex(0xe8e8e8),
+    },
+];
+
+/// The theme in use, as an index into THEMES (Settings changes it at once).
+static THEME: AtomicUsize = AtomicUsize::new(0);
+
+/// The colours to draw with now.
+pub(crate) fn theme() -> &'static Theme {
+    &THEMES[THEME.load(Ordering::Relaxed).min(THEMES.len() - 1)]
+}
+
+/// Uses the theme saved as `key` (Graphite for anything unknown).
+pub(crate) fn set_theme(key: &str) {
+    THEME.store(THEMES.iter().position(|t| t.key == key).unwrap_or(0), Ordering::Relaxed);
+}
+
+/// The controller's "Amber" light, whatever the theme.
+const AMBER: Color = Color::hex(0xf0a24b);
+
 /// Discord's own colour, for its tiles and the controller light on them.
 pub(crate) const DISCORD: Color = Color::hex(0x5865f2);
 
@@ -373,6 +507,8 @@ pub(crate) enum Act {
     System(&'static str),
     /// Controller light: follows the game, amber, off.
     Light,
+    /// Theme: the next preset (`THEMES`), drawn at once.
+    Theme,
     /// The sleep timer's warning: cancel it, or sleep now.
     StayAwake,
     SleepNow,
@@ -751,6 +887,7 @@ impl App {
         self.shell.guard = !self.qa && self.store.flag("keepInFront");
         self.shell.set_top(self.focused);
         sound::ENABLED.store(self.store.flag("sounds") && !self.qa, Ordering::Relaxed);
+        set_theme(self.store.text("theme"));
     }
 
     /// Reads the library again from Steam and the caches, keeping focus on the same tile.
@@ -1596,6 +1733,7 @@ impl App {
             Opt::new("Browser", Act::Browser).value(browser),
             Opt::new("Interface sounds", Act::Toggle("sounds")).switch(self.store.flag("sounds")),
             Opt::new("Reduce motion", Act::Toggle("motion")).switch(self.store.text("motion") == "reduced"),
+            Opt::new("Theme", Act::Theme).value(theme().name),
             Opt::new("Show hidden apps", Act::Toggle("showHidden")).switch(self.store.flag("showHidden")),
             Opt::new("Rescan library", Act::Rescan).icon("rescan"),
             Opt::new("Go to desktop", Act::Desktop).icon("desktop").value(format!("{} returns", self.home_name())),
@@ -2100,6 +2238,7 @@ impl App {
                 self.refresh_welcome();
             }
             Act::Light => self.cycle_light(),
+            Act::Theme => self.cycle_theme(),
             sp @ (Act::SpPage | Act::SpId | Act::SpConnect | Act::SpRedo | Act::SpRefresh | Act::SpForget | Act::SpForgetNow | Act::SpPlay(..) | Act::SpOpen(_)) => self.sp_run(sp, now),
             Act::Output(id) => {
                 let ok = self.qa || audio::set_output(&id);
@@ -3291,6 +3430,19 @@ impl App {
         self.dirty = true;
     }
 
+    /// The next theme, saved as `theme` and drawn at once (the next frame reads it).
+    fn cycle_theme(&mut self) {
+        let i = THEMES.iter().position(|t| t.key == theme().key).unwrap_or(0);
+        let next = THEMES[(i + 1) % THEMES.len()].key;
+        set_theme(next);
+        self.store.set("theme", Value::from(next));
+        self.store.flush();
+        self.refresh_settings();
+        // The overlay is drawn again only when its numbers change: now its colours did.
+        self.perf_shown.clear();
+        self.dirty = true;
+    }
+
     fn cycle_light(&mut self) {
         let next = match self.store.text("controllerLight") {
             "amber" => "off",
@@ -3312,8 +3464,8 @@ impl App {
         };
         match self.store.text("controllerLight") {
             "off" => (0, 0, 0),
-            "amber" => dim(ACCENT),
-            _ => dim(self.focused_tone().unwrap_or(ACCENT)),
+            "amber" => dim(AMBER),
+            _ => dim(self.focused_tone().unwrap_or(AMBER)),
         }
     }
 
@@ -3737,4 +3889,54 @@ fn quit() {
 
 fn post(hwnd: isize, msg: u32, w: usize) {
     crate::post(hwnd, msg, w);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// WCAG 2's contrast ratio between two opaque colours.
+    fn contrast(a: Color, b: Color) -> f32 {
+        let lum = |c: Color| {
+            let lin = |v: f32| if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+            0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+        };
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// Every text level on every surface it is drawn on reads at 4.5:1 or more (WCAG AA for body
+    /// text), the accent stands out from the surfaces at 3:1 (state, not text), and what is
+    /// drawn on the accent reads at 4.5:1.
+    #[test]
+    fn themes_keep_text_readable() {
+        let mut low = Vec::new();
+        for t in &THEMES {
+            for (sn, s) in [("deep", t.deep), ("bg", t.bg), ("card", t.card), ("raised", t.raised)] {
+                for (tn, c, min) in [("t1", t.t1, 4.5), ("t2", t.t2, 4.5), ("t3", t.t3, 4.5), ("accent", t.accent, 3.0)] {
+                    let r = contrast(c, s);
+                    println!("{:<14} {tn:<7} on {sn:<7} {r:5.2}", t.name);
+                    if r < min {
+                        low.push(format!("{} {tn} on {sn}: {r:.2}", t.name));
+                    }
+                }
+            }
+            for (n, fg, bg) in [("ink on accent", t.ink, t.accent), ("hero t1 on wash", t.hero_t1, t.hero_wash), ("hero t2 on wash", t.hero_t2, t.hero_wash)] {
+                let r = contrast(fg, bg);
+                println!("{:<14} {n:<16} {r:5.2}", t.name);
+                if r < 4.5 {
+                    low.push(format!("{} {n}: {r:.2}", t.name));
+                }
+            }
+        }
+        assert!(low.is_empty(), "too little contrast: {low:?}");
+    }
+
+    #[test]
+    fn unknown_themes_fall_back_to_graphite() {
+        set_theme("paper");
+        assert_eq!(theme().key, "paper");
+        set_theme("neon");
+        assert_eq!(theme().key, "graphite");
+    }
 }

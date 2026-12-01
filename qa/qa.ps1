@@ -313,11 +313,24 @@ Key Enter
 Check 'C3 Settings: Reduce motion switches on' ((Settings).settings.motion -eq 'reduced') ((Settings).settings.motion)
 Key Enter
 Check 'C4 Settings: and off again' ((Settings).settings.motion -eq 'full') ((Settings).settings.motion)
+# Theme: each preset in turn, saved and drawn at once; Home in each one for the screenshots.
+Key Down
+$themes = @()
+for ($i = 0; $i -lt 5; $i++) {
+  Key Enter
+  $t = (Settings).settings.theme
+  $themes += $t
+  Key Esc
+  Shot "24-theme-$t" 700
+  Key O
+  Key Down 9 60
+}
+Check 'C10 Settings: Theme cycles through the presets (saved), drawn at once' (($themes -join ',') -eq 'midnight,paper,oled,contrast,graphite' -and (State).layer -eq 'sheet:Settings:9') ($themes -join ',')
 Key Down
 Key Enter
 Check 'C5 Settings: Show hidden apps' ((Settings).settings.showHidden -eq $true)
 Key Enter
-Key Up 7
+Key Up 8
 Key Enter
 Check 'C6 Settings: Home button choice' ((Settings).settings.homeButton -eq 'combo') ((Settings).settings.homeButton)
 Key Enter
@@ -468,8 +481,8 @@ Check 'P5 Draws again after giving memory back' (-not $p.HasExited -and (State).
 
 # ---------- Quit ----------
 Key O
-Key Down 12
-Check 'Q1 Quit Sofa is the last setting' ((State).layer -eq 'sheet:Settings:12') (State).layer
+Key Down 13
+Check 'Q1 Quit Sofa is the last setting' ((State).layer -eq 'sheet:Settings:13') (State).layer
 Key Enter
 $quit = $p.WaitForExit(4000)
 Check 'Q2 Quit Sofa closes it' $quit
@@ -492,7 +505,7 @@ for ($k = 0; $k -lt 20; $k++) {
   $q = Start-Sofa
   $null = $q.Handle
   Start-Sleep -Milliseconds (300 + (Get-Random -Maximum 900))
-  if ($k % 2 -eq 0) { Key O 1 120; Key Down 12 60; Key Enter 1 60 } else { [QaWin]::PostMessage($script:h, 0x0010, [IntPtr]0, [IntPtr]0) | Out-Null }
+  if ($k % 2 -eq 0) { Key O 1 120; Key Down 13 60; Key Enter 1 60 } else { [QaWin]::PostMessage($script:h, 0x0010, [IntPtr]0, [IntPtr]0) | Out-Null }
   if ($q.WaitForExit(8000)) { $codes += ('0x{0:X}' -f $q.ExitCode) } else { $codes += 'hang'; Stop-Process -Id $q.Id -Force }
 }
 $bad = @($codes | Where-Object { $_ -ne '0x0' }).Count

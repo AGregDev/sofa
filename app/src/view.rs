@@ -9,7 +9,6 @@ use crate::platform;
 use crate::ui::*;
 use std::path::PathBuf;
 
-const SCRIM: Color = Color(0.04, 0.035, 0.03, 0.62);
 const WHITE: Color = Color::hex(0xffffff);
 
 /// A streaming service's own look, standing in for art: its colour and its mark, or its name
@@ -67,7 +66,7 @@ impl App {
     pub fn draw(&mut self, now: f64) {
         self.dirty = false;
         self.gfx.begin(now);
-        self.gfx.clear(BG);
+        self.gfx.clear(theme().bg);
         // The first-run screen covers Home completely once it has faded in.
         let covered = self.layers.iter().any(|l| matches!(l, Layer::Welcome { at, .. } if now - at > 700.0));
         if !covered {
@@ -125,18 +124,18 @@ impl App {
             .collect();
         let w = 2.0 * pad + widths.iter().map(|(l, v)| l + gap + v).sum::<f32>() + space * (items.len() - 1) as f32;
         let h = 1.875 * r;
-        if !self.gfx.overlay_begin(w, h, DEEP) {
+        if !self.gfx.overlay_begin(w, h, theme().deep) {
             return;
         }
         let card = Rect::new(0.0, 0.0, w, h);
-        self.gfx.fill(card, DEEP.alpha(0.86), 0.5 * r);
-        self.gfx.stroke(card.inset(0.5), LINE, 0.5 * r, 1.0);
+        self.gfx.fill(card, theme().deep.alpha(0.86), 0.5 * r);
+        self.gfx.stroke(card.inset(0.5), theme().line, 0.5 * r, 1.0);
         // Capitals centred: a line's first baseline is 1.08 em down, capitals 0.7 em high.
         let y = h / 2.0 - 0.73 * size;
         let mut x = pad;
         for ((label, value, _), (lw, vw)) in items.iter().zip(&widths) {
-            self.gfx.text(label, x, y, lw + 4.0, size, 500, T2, Align::Left, 0, 0.0);
-            self.gfx.text(value, x + lw + gap, y, vw + 4.0, size, 600, T1, Align::Left, 0, 0.0);
+            self.gfx.text(label, x, y, lw + 4.0, size, 500, theme().t2, Align::Left, 0, 0.0);
+            self.gfx.text(value, x + lw + gap, y, vw + 4.0, size, 600, theme().t1, Align::Left, 0, 0.0);
             x += lw + gap + vw + space;
         }
         self.gfx.overlay_end((0.5 * r).round());
@@ -180,13 +179,13 @@ impl App {
         let h = 2.25 * r;
         let w = self.key_width(k);
         let rect = Rect::new(x, cy - h / 2.0, w, h);
-        self.gfx.fill(Rect::new(rect.x, rect.y + 2.0, rect.w, rect.h), DEEP, 6.0);
-        self.gfx.fill(rect, RAISED, 6.0);
-        self.gfx.stroke(rect.inset(0.5), LINE, 5.5, 1.0);
+        self.gfx.fill(Rect::new(rect.x, rect.y + 2.0, rect.w, rect.h), theme().deep, 6.0);
+        self.gfx.fill(rect, theme().raised, 6.0);
+        self.gfx.stroke(rect.inset(0.5), theme().line, 5.5, 1.0);
         if k == Key::Home && label.is_empty() {
             // The PS button: PlayStation's mark, filled.
             if let Some((n, path)) = icons::brand("playstation") {
-                self.gfx.icon(n, path, Rect::new(x + (w - 1.25 * r) / 2.0, cy - 0.625 * r, 1.25 * r, 1.25 * r), T1, true, 0.0);
+                self.gfx.icon(n, path, Rect::new(x + (w - 1.25 * r) / 2.0, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().t1, true, 0.0);
             }
         } else if label.is_empty() {
             let name = match k {
@@ -197,11 +196,11 @@ impl App {
                 _ => "options",
             };
             if let Some((n, svg)) = icons::icon(name) {
-                self.gfx.icon(n, svg, Rect::new(x + (w - 1.25 * r) / 2.0, cy - 0.625 * r, 1.25 * r, 1.25 * r), T1, false, 2.0);
+                self.gfx.icon(n, svg, Rect::new(x + (w - 1.25 * r) / 2.0, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().t1, false, 2.0);
             }
         } else {
             let th = 0.875 * r * 1.3;
-            self.gfx.text(label, x, cy - th / 2.0, w, 0.875 * r, 600, T1, Align::Center, 0, 0.0);
+            self.gfx.text(label, x, cy - th / 2.0, w, 0.875 * r, 600, theme().t1, Align::Center, 0, 0.0);
         }
         w
     }
@@ -222,7 +221,7 @@ impl App {
         let cy = 3.0 * r;
         let icon = self.icon_png.clone();
         self.gfx.image(&icon, Rect::new(pad, cy - r, 2.0 * r, 2.0 * r), Fit::Contain, 0.0, 1.0);
-        self.gfx.text("Sofa", pad + 2.75 * r, cy - 0.8 * r, 10.0 * r, 1.25 * r, 600, T1, Align::Left, 0, 0.0);
+        self.gfx.text("Sofa", pad + 2.75 * r, cy - 0.8 * r, 10.0 * r, 1.25 * r, 600, theme().t1, Align::Left, 0, 0.0);
         // Tabs, centred, between the L1 and R1 keycaps.
         let tabs = self.tabs();
         let size = 1.375 * r;
@@ -236,7 +235,7 @@ impl App {
         let dur = 360.0 * self.motion();
         for (i, (k, l)) in tabs.iter().enumerate() {
             let on = *k == self.tab;
-            self.gfx.text(l, x, cy - size * 0.65, widths[i] + 4.0, size, 500, if on { T1 } else { T2 }, Align::Left, 0, 0.0);
+            self.gfx.text(l, x, cy - size * 0.65, widths[i] + 4.0, size, 500, if on { theme().t1 } else { theme().t2 }, Align::Left, 0, 0.0);
             if on {
                 if self.tab_line.1.to == 0.0 {
                     self.tab_line = (Tween::at(x), Tween::at(widths[i]));
@@ -248,7 +247,7 @@ impl App {
         }
         self.keycap(Key::R1, x - gap + 1.5 * r, cy);
         let (lx, lw) = (self.tab_line.0.value(now), self.tab_line.1.value(now));
-        self.gfx.fill(Rect::new(lx, cy + 1.05 * r, lw, 2.0), ACCENT, 1.0);
+        self.gfx.fill(Rect::new(lx, cy + 1.05 * r, lw, 2.0), theme().accent, 1.0);
         // Right: the clock, then leftwards the controller's battery, the sleep timer and a muted
         // microphone (amber: states that are on). While L2 or R2 changes the volume, its level
         // takes their place for a moment.
@@ -266,40 +265,40 @@ impl App {
             let clock = clock_text();
             let (cw, _) = self.gfx.measure(&clock, size, 400);
             let mut rx = w - pad - cw;
-            self.gfx.text(&clock, rx, cy - size * 0.65, cw + 4.0, size, 400, T2.alpha(status), Align::Left, 0, 0.0);
+            self.gfx.text(&clock, rx, cy - size * 0.65, cw + 4.0, size, 400, theme().t2.alpha(status), Align::Left, 0, 0.0);
             let info = self.input.info();
             if let (true, Some(b)) = (info.connected, info.battery) {
                 let text = format!("{b}%");
                 let (tw, _) = self.gfx.measure(&text, 1.25 * r, 400);
                 let low = b <= 20 && !info.charging;
                 rx -= 1.5 * r + tw;
-                self.gfx.text(&text, rx, cy - 0.8 * r, tw + 4.0, 1.25 * r, 400, (if low { ACCENT } else { T2 }).alpha(status), Align::Left, 0, 0.0);
+                self.gfx.text(&text, rx, cy - 0.8 * r, tw + 4.0, 1.25 * r, 400, (if low { theme().accent } else { theme().t2 }).alpha(status), Align::Left, 0, 0.0);
                 if info.charging
                     && let Some((n, svg)) = icons::icon("zap")
                 {
                     rx -= 1.625 * r;
-                    self.gfx.icon(n, svg, Rect::new(rx, cy - 0.5625 * r, 1.125 * r, 1.125 * r), T2.alpha(status), false, 1.5);
+                    self.gfx.icon(n, svg, Rect::new(rx, cy - 0.5625 * r, 1.125 * r, 1.125 * r), theme().t2.alpha(status), false, 1.5);
                 }
                 if let Some((n, path)) = icons::brand("playstation") {
                     rx -= 1.75 * r;
-                    self.gfx.icon(n, path, Rect::new(rx, cy - 0.625 * r, 1.25 * r, 1.25 * r), T3.alpha(status), true, 0.0);
+                    self.gfx.icon(n, path, Rect::new(rx, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().t3.alpha(status), true, 0.0);
                 }
             }
             if let Some(ms) = self.sleep_left() {
                 let text = duration_text((ms / 60_000.0).ceil() as u32);
                 let (tw, _) = self.gfx.measure(&text, 1.25 * r, 400);
                 rx -= 1.75 * r + tw;
-                self.gfx.text(&text, rx, cy - 0.8 * r, tw + 4.0, 1.25 * r, 400, T2.alpha(status), Align::Left, 0, 0.0);
+                self.gfx.text(&text, rx, cy - 0.8 * r, tw + 4.0, 1.25 * r, 400, theme().t2.alpha(status), Align::Left, 0, 0.0);
                 if let Some((n, svg)) = icons::icon("sleep") {
                     rx -= 1.75 * r;
-                    self.gfx.icon(n, svg, Rect::new(rx, cy - 0.625 * r, 1.25 * r, 1.25 * r), ACCENT.alpha(status), false, 1.5);
+                    self.gfx.icon(n, svg, Rect::new(rx, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().accent.alpha(status), false, 1.5);
                 }
             }
             if self.mic_muted()
                 && let Some((n, svg)) = icons::icon("micOff")
             {
                 rx -= 3.0 * r;
-                self.gfx.icon(n, svg, Rect::new(rx, cy - 0.625 * r, 1.25 * r, 1.25 * r), ACCENT.alpha(status), false, 1.5);
+                self.gfx.icon(n, svg, Rect::new(rx, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().accent.alpha(status), false, 1.5);
             }
         }
         if hud > 0.0 {
@@ -307,14 +306,14 @@ impl App {
             let text = if muted { "Muted".to_owned() } else { format!("{}%", (v * 100.0).round()) };
             let (tw, _) = self.gfx.measure(&text, size, 400);
             let tx = w - pad - tw;
-            self.gfx.text(&text, tx, cy - size * 0.65, tw + 4.0, size, 400, T1.alpha(hud), Align::Left, 0, 0.0);
+            self.gfx.text(&text, tx, cy - size * 0.65, tw + 4.0, size, 400, theme().t1.alpha(hud), Align::Left, 0, 0.0);
             let bar = Rect::new(tx - 1.25 * r - 10.0 * r, cy - 0.1875 * r, 10.0 * r, 0.375 * r);
-            self.gfx.fill(bar, RAISED.alpha(hud), 0.1875 * r);
+            self.gfx.fill(bar, theme().raised.alpha(hud), 0.1875 * r);
             if !muted {
-                self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * v, bar.h), ACCENT.alpha(hud), 0.1875 * r);
+                self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * v, bar.h), theme().accent.alpha(hud), 0.1875 * r);
             }
             if let Some((n, svg)) = icons::icon(if muted { "volumeX" } else { "sound" }) {
-                self.gfx.icon(n, svg, Rect::new(bar.x - 2.5 * r, cy - 0.75 * r, 1.5 * r, 1.5 * r), T2.alpha(hud), false, 1.5);
+                self.gfx.icon(n, svg, Rect::new(bar.x - 2.5 * r, cy - 0.75 * r, 1.5 * r, 1.5 * r), theme().t2.alpha(hud), false, 1.5);
             }
         }
     }
@@ -538,14 +537,18 @@ impl App {
                 };
                 if !drawn && let Some((n, svg)) = hero.glyph.and_then(icons::icon) {
                     let s = 11.0 * r;
-                    self.gfx.icon(n, svg, Rect::new(w - 12.0 * r - s, cy - s / 2.0, s, s), T2.alpha(opacity), false, 1.0);
+                    self.gfx.icon(n, svg, Rect::new(w - 12.0 * r - s, cy - s / 2.0, s, s), theme().t2.alpha(opacity), false, 1.0);
                 }
             }
         }
-        // Scrims keep the text readable over any art.
-        let bgc = |a: f32| BG.alpha(a);
+        // Scrims keep the text readable over any art: the hero's own wash on the left (dark in
+        // every theme, since game logos are made to sit on their art), then the background at
+        // the top bar and the shelf. Drawn in that order, the shelf's title stays on the
+        // background; with one colour for both (the dark themes) the order changes nothing.
+        let wash = |a: f32| theme().hero_wash.alpha(a);
+        self.gfx.gradient(Rect::new(0.0, 0.0, w, h), &[(0.0, wash(0.85)), (0.45, wash(0.35)), (0.7, wash(0.0))], false);
+        let bgc = |a: f32| theme().bg.alpha(a);
         self.gfx.gradient(Rect::new(0.0, 0.0, w, h), &[(0.0, bgc(0.88)), (0.13, bgc(0.5)), (0.3, bgc(0.0)), (0.55, bgc(0.0)), (1.0, bgc(1.0))], true);
-        self.gfx.gradient(Rect::new(0.0, 0.0, w, h), &[(0.0, bgc(0.85)), (0.45, bgc(0.35)), (0.7, bgc(0.0))], false);
         self.draw_hero_text(now, h);
     }
 
@@ -563,9 +566,9 @@ impl App {
             let n = self.rows.iter().flat_map(|r| &r.tiles).find_map(|t| if let Tile::Nav { cat: c, count } = t { (c == cat).then_some(*count) } else { None }).unwrap_or(0);
             let title = format!("All {}", cat_label(cat).to_lowercase());
             let (p0, d0) = rise(0);
-            self.gfx.text(&title, x, bottom - 9.0 * r + d0, width, 4.0 * r, 500, T1.alpha(p0), Align::Left, 2, -0.03);
+            self.gfx.text(&title, x, bottom - 9.0 * r + d0, width, 4.0 * r, 500, theme().hero_t1.alpha(p0), Align::Left, 2, -0.03);
             let (p1, d1) = rise(1);
-            self.gfx.text(&format!("{n} in your library"), x, bottom - 3.5 * r + d1, width, 1.375 * r, 400, T2.alpha(p1), Align::Left, 0, 0.0);
+            self.gfx.text(&format!("{n} in your library"), x, bottom - 3.5 * r + d1, width, 1.375 * r, 400, theme().hero_t2.alpha(p1), Align::Left, 0, 0.0);
             return;
         }
         let Some(hero) = self.hero_info(&id) else { return };
@@ -575,20 +578,20 @@ impl App {
         let (p2, d2) = rise(2);
         if p2 > 0.0 {
             let cy = actions_y + 1.125 * r + d2;
-            let c = T2.alpha(p2);
+            let c = theme().hero_t2.alpha(p2);
             let ax = self.hint(Key::Cross, hero.verb, x, cy, c);
             if hero.options {
                 self.hint(Key::Triangle, "Options", ax - 0.25 * r, cy, c);
             }
         }
         let (p1, d1) = rise(1);
-        self.gfx.text(&hero.meta, x, meta_y + d1, width, 1.375 * r, 400, T2.alpha(p1), Align::Left, 0, 0.0);
+        self.gfx.text(&hero.meta, x, meta_y + d1, width, 1.375 * r, 400, theme().hero_t2.alpha(p1), Align::Left, 0, 0.0);
         let (p0, d0) = rise(0);
         let title_bottom = meta_y - 1.25 * r;
         let logo_drawn = hero.logo.as_ref().is_some_and(|logo| self.gfx.image(logo, Rect::new(x, title_bottom - 10.0 * r + d0, 34.0 * r, 10.0 * r), Fit::ContainLeftBottom, 0.0, p0).is_some());
         if !logo_drawn {
             let th = self.gfx.text_height(&hero.name, 4.0 * r, 500, width, 2);
-            self.gfx.text(&hero.name, x, title_bottom - th + d0, width, 4.0 * r, 500, T1.alpha(p0), Align::Left, 2, -0.03);
+            self.gfx.text(&hero.name, x, title_bottom - th + d0, width, 4.0 * r, 500, theme().hero_t1.alpha(p0), Align::Left, 2, -0.03);
         }
     }
 
@@ -605,8 +608,8 @@ impl App {
         let sy = self.scroll_y.value(now);
         if self.rows.is_empty() {
             let label = cat_label(&self.tab);
-            self.gfx.text(&format!("Nothing in {label} yet"), pad, top + r, 50.0 * r, 1.375 * r, 500, T2, Align::Left, 0, 0.0);
-            self.gfx.text("Move games and apps here from their options.", pad, top + 3.25 * r, 50.0 * r, 1.25 * r, 400, T3, Align::Left, 0, 0.0);
+            self.gfx.text(&format!("Nothing in {label} yet"), pad, top + r, 50.0 * r, 1.375 * r, 500, theme().t2, Align::Left, 0, 0.0);
+            self.gfx.text("Move games and apps here from their options.", pad, top + 3.25 * r, 50.0 * r, 1.25 * r, 400, theme().t3, Align::Left, 0, 0.0);
         }
         let cols = self.grid_cols();
         for ri in 0..self.rows.len() {
@@ -615,10 +618,10 @@ impl App {
             if !self.grid && (y0 > top + area.h || y0 + 20.0 * r < top) {
                 continue;
             }
-            self.gfx.text(&title, pad, y0, 30.0 * r, 1.375 * r, 500, T2, Align::Left, 0, 0.0);
+            self.gfx.text(&title, pad, y0, 30.0 * r, 1.375 * r, 500, theme().t2, Align::Left, 0, 0.0);
             if count > 0 {
                 let (tw_title, _) = self.gfx.measure(&title, 1.375 * r, 500);
-                self.gfx.text(&count.to_string(), pad + tw_title + 0.75 * r, y0 + 0.2 * r, 6.0 * r, 1.125 * r, 400, T3, Align::Left, 0, 0.0);
+                self.gfx.text(&count.to_string(), pad + tw_title + 0.75 * r, y0 + 0.2 * r, 6.0 * r, 1.125 * r, 400, theme().t3, Align::Left, 0, 0.0);
             }
             let ty = y0 + 1.925 * r + 1.0 * r;
             let sx = self.scroll_x.get(ri).map_or(0.0, |t| t.value(now));
@@ -649,14 +652,14 @@ impl App {
         let radius = 0.75 * r;
         let mut drawn = false;
         if let Some(cap) = it.and_then(|i| i.art.capsule.clone()) {
-            self.gfx.fill(rect, CARD, radius);
+            self.gfx.fill(rect, theme().card, radius);
             drawn = self.gfx.image_sized(&cap, rect, base, Fit::Cover, radius, 1.0).is_some();
         }
         if drawn || it.is_some_and(|it| self.web_face(it, rect, radius, 1.0)) {
             return;
         }
-        self.gfx.fill(rect, CARD, radius);
-        self.gfx.stroke(rect.inset(0.5), LINE, radius, 1.0);
+        self.gfx.fill(rect, theme().card, radius);
+        self.gfx.stroke(rect.inset(0.5), theme().line, radius, 1.0);
         let icon_rect = Rect::new(rect.x + (rect.w - 4.5 * r) / 2.0, rect.y + 3.0 * r, 4.5 * r, 4.5 * r);
         let mut label = name.to_owned();
         let icon = it.and_then(|i| i.art.icon.clone()).or(icon);
@@ -665,20 +668,20 @@ impl App {
         if !icon_ok {
             match it {
                 Some(it) if it.source == "web" => {
-                    let c = it.color.as_deref().and_then(Color::parse).unwrap_or(T1);
+                    let c = it.color.as_deref().and_then(Color::parse).unwrap_or(theme().t1);
                     self.gfx.text(&it.name, rect.x + 0.5 * r, rect.y + 5.0 * r, rect.w - r, 1.75 * r, 600, c, Align::Center, 2, -0.01);
                     label = if it.id == "web:browser" { "Browser".into() } else { "Streaming".into() };
                 }
                 _ => {
                     let glyph = it.and_then(|i| i.glyph).unwrap_or(if it.is_some_and(|i| i.category == "games") { "play" } else { "app" });
                     if let Some((n, svg)) = icons::icon(glyph) {
-                        self.gfx.icon(n, svg, Rect::new(rect.x + (rect.w - 3.5 * r) / 2.0, rect.y + 3.5 * r, 3.5 * r, 3.5 * r), T2, false, 1.5);
+                        self.gfx.icon(n, svg, Rect::new(rect.x + (rect.w - 3.5 * r) / 2.0, rect.y + 3.5 * r, 3.5 * r, 3.5 * r), theme().t2, false, 1.5);
                     }
                 }
             }
         }
         let lh = self.gfx.text_height(&label, 1.125 * r, 400, rect.w - 2.0 * r, 2);
-        self.gfx.text(&label, rect.x + r, rect.bottom() - 1.25 * r - lh, rect.w - 2.0 * r, 1.125 * r, 400, if focused { T1 } else { T2 }, Align::Center, 2, 0.0);
+        self.gfx.text(&label, rect.x + r, rect.bottom() - 1.25 * r - lh, rect.w - 2.0 * r, 1.125 * r, 400, if focused { theme().t1 } else { theme().t2 }, Align::Center, 2, 0.0);
     }
 
     /// A streaming service's face (tile, launch screen): its colour with its mark or wordmark
@@ -687,7 +690,7 @@ impl App {
         let Some(look) = web_look(&it.id) else { return false };
         let r = self.rem();
         self.gfx.fill(rect, look.bg.alpha(alpha), radius);
-        self.gfx.stroke(rect.inset(0.5), LINE.alpha(0.08 * alpha), radius, 1.0);
+        self.gfx.stroke(rect.inset(0.5), theme().line.alpha(0.08 * alpha), radius, 1.0);
         match look.mark.and_then(icons::brand) {
             Some((n, path)) => {
                 let s = rect.w * 0.44;
@@ -708,9 +711,9 @@ impl App {
         let label = "Running";
         let (lw, _) = self.gfx.measure(label, 0.875 * r, 500);
         let b = Rect::new(rect.x + 0.75 * r, rect.y + 0.75 * r, lw + 2.4 * r, 1.75 * r);
-        self.gfx.fill(b, DEEP.alpha(0.8), 0.875 * r);
-        self.gfx.fill(Rect::new(b.x + 0.7 * r, b.y + 0.625 * r, 0.5 * r, 0.5 * r), ACCENT, 0.25 * r);
-        self.gfx.text(label, b.x + 1.55 * r, b.y + 0.3 * r, lw + 4.0, 0.875 * r, 500, T1, Align::Left, 0, 0.0);
+        self.gfx.fill(b, theme().deep.alpha(0.8), 0.875 * r);
+        self.gfx.fill(Rect::new(b.x + 0.7 * r, b.y + 0.625 * r, 0.5 * r, 0.5 * r), theme().accent, 0.25 * r);
+        self.gfx.text(label, b.x + 1.55 * r, b.y + 0.3 * r, lw + 4.0, 0.875 * r, 500, theme().t1, Align::Left, 0, 0.0);
     }
 
     fn draw_tile(&mut self, tile: &Tile, rect: Rect, focused: bool) {
@@ -719,18 +722,18 @@ impl App {
         let (tw, th, _) = self.tile_size();
         let base = (tw * 1.06, th * 1.06);
         if focused {
-            self.gfx.stroke(rect.inset(-4.0 - 1.5), T1, radius + 5.5, 3.0);
+            self.gfx.stroke(rect.inset(-4.0 - 1.5), theme().t1, radius + 5.5, 3.0);
         }
         match tile {
             Tile::Nav { cat, count } => {
-                self.gfx.fill(rect, CARD, radius);
-                self.gfx.stroke(rect.inset(0.5), LINE, radius, 1.0);
+                self.gfx.fill(rect, theme().card, radius);
+                self.gfx.stroke(rect.inset(0.5), theme().line, radius, 1.0);
                 if let Some((n, svg)) = icons::icon("move") {
-                    self.gfx.icon(n, svg, Rect::new(rect.x + (rect.w - 3.5 * r) / 2.0, rect.y + rect.h * 0.28, 3.5 * r, 3.5 * r), T2, false, 1.5);
+                    self.gfx.icon(n, svg, Rect::new(rect.x + (rect.w - 3.5 * r) / 2.0, rect.y + rect.h * 0.28, 3.5 * r, 3.5 * r), theme().t2, false, 1.5);
                 }
                 let label = format!("All {}", cat_label(cat).to_lowercase());
-                self.gfx.text(&label, rect.x + r, rect.y + rect.h * 0.55, rect.w - 2.0 * r, 1.125 * r, 400, T1, Align::Center, 2, 0.0);
-                self.gfx.text(&count.to_string(), rect.x + r, rect.y + rect.h * 0.55 + 1.6 * r, rect.w - 2.0 * r, r, 400, T3, Align::Center, 0, 0.0);
+                self.gfx.text(&label, rect.x + r, rect.y + rect.h * 0.55, rect.w - 2.0 * r, 1.125 * r, 400, theme().t1, Align::Center, 2, 0.0);
+                self.gfx.text(&count.to_string(), rect.x + r, rect.y + rect.h * 0.55 + 1.6 * r, rect.w - 2.0 * r, r, 400, theme().t3, Align::Center, 0, 0.0);
             }
             Tile::Item(i) => {
                 let it = self.items[*i].clone();
@@ -740,9 +743,9 @@ impl App {
                 }
                 if it.favorite {
                     let b = Rect::new(rect.right() - 2.5 * r, rect.y + 0.75 * r, 1.75 * r, 1.75 * r);
-                    self.gfx.fill(b, DEEP.alpha(0.72), 6.0);
+                    self.gfx.fill(b, theme().deep.alpha(0.72), 6.0);
                     if let Some((n, svg)) = icons::icon("star") {
-                        self.gfx.icon(n, svg, b.inset(0.375 * r), ACCENT, true, 0.0);
+                        self.gfx.icon(n, svg, b.inset(0.375 * r), theme().accent, true, 0.0);
                     }
                 }
             }
@@ -778,7 +781,7 @@ impl App {
             }
             Mu::Setup | Mu::Account => {
                 self.gfx.fill(rect, SPOTIFY_BG, radius);
-                self.gfx.stroke(rect.inset(0.5), LINE, radius, 1.0);
+                self.gfx.stroke(rect.inset(0.5), theme().line, radius, 1.0);
                 if let Some((n, path)) = icons::brand("spotify") {
                     let s = rect.w * 0.36;
                     self.gfx.icon(n, path, Rect::new(rect.x + (rect.w - s) / 2.0, rect.y + rect.h * 0.2, s, s), SPOTIFY, true, 0.0);
@@ -793,20 +796,20 @@ impl App {
                 return;
             }
         };
-        self.gfx.fill(rect, CARD, radius);
-        self.gfx.stroke(rect.inset(0.5), LINE, radius, 1.0);
+        self.gfx.fill(rect, theme().card, radius);
+        self.gfx.stroke(rect.inset(0.5), theme().line, radius, 1.0);
         let art = Rect::new(rect.x + 0.75 * r, rect.y + 0.75 * r, rect.w - 1.5 * r, rect.w - 1.5 * r);
-        self.gfx.fill(art, DEEP, 0.5 * r);
+        self.gfx.fill(art, theme().deep, 0.5 * r);
         let k = base.0 / rect.w.max(1.0);
         if cover.as_ref().and_then(|c| self.gfx.image_sized(c, art, (art.w * k, art.h * k), Fit::Cover, 0.5 * r, 1.0)).is_none()
             && let Some((n, svg)) = icons::icon(glyph)
         {
             let g = art.w * 0.34;
-            self.gfx.icon(n, svg, Rect::new(art.x + (art.w - g) / 2.0, art.y + (art.h - g) / 2.0, g, g), T2, false, 1.5);
+            self.gfx.icon(n, svg, Rect::new(art.x + (art.w - g) / 2.0, art.y + (art.h - g) / 2.0, g, g), theme().t2, false, 1.5);
         }
-        self.gfx.text(&sub, rect.x + r, sub_y, w, 0.95 * r, 400, T3, Align::Left, 0, 0.0);
+        self.gfx.text(&sub, rect.x + r, sub_y, w, 0.95 * r, 400, theme().t3, Align::Left, 0, 0.0);
         let nh = self.gfx.text_height(&name, 1.125 * r, 500, w, 2);
-        self.gfx.text(&name, rect.x + r, sub_y - 0.35 * r - nh, w, 1.125 * r, 500, if focused { T1 } else { T2 }, Align::Left, 2, 0.0);
+        self.gfx.text(&name, rect.x + r, sub_y - 0.35 * r - nh, w, 1.125 * r, 500, if focused { theme().t1 } else { theme().t2 }, Align::Left, 2, 0.0);
     }
 
     /// A Discord tile: Discord's colour and mark for your channel, the account and setup;
@@ -824,17 +827,17 @@ impl App {
             }
             (WHITE, WHITE.alpha(0.78))
         } else {
-            self.gfx.fill(rect, CARD, radius);
-            self.gfx.stroke(rect.inset(0.5), if f.on { ACCENT.alpha(0.7) } else { LINE }, radius, 1.0);
+            self.gfx.fill(rect, theme().card, radius);
+            self.gfx.stroke(rect.inset(0.5), if f.on { theme().accent.alpha(0.7) } else { theme().line }, radius, 1.0);
             let s = 4.5 * r;
             let k = base.0 / rect.w.max(1.0);
             let img = Rect::new(rect.x + (rect.w - s) / 2.0, rect.y + 3.0 * r, s, s);
             let drawn = f.image.as_ref().is_some_and(|p| self.gfx.image_sized(p, img, (s * k, s * k), Fit::Cover, s / 2.0, 1.0).is_some());
             if !drawn && let Some((n, svg)) = f.glyph.and_then(icons::icon) {
                 let g = 3.5 * r;
-                self.gfx.icon(n, svg, Rect::new(rect.x + (rect.w - g) / 2.0, rect.y + 3.5 * r, g, g), if f.on { ACCENT } else { T2 }, false, 1.5);
+                self.gfx.icon(n, svg, Rect::new(rect.x + (rect.w - g) / 2.0, rect.y + 3.5 * r, g, g), if f.on { theme().accent } else { theme().t2 }, false, 1.5);
             }
-            (if focused { T1 } else { T2 }, if f.on { ACCENT } else { T3 })
+            (if focused { theme().t1 } else { theme().t2 }, if f.on { theme().accent } else { theme().t3 })
         };
         let w = rect.w - 2.0 * r;
         let sub_y = rect.bottom() - 1.25 * r - 0.95 * r * 1.3;
@@ -857,8 +860,8 @@ impl App {
         let r = self.rem();
         let (w, h) = (self.gfx.width, self.gfx.height);
         let bar = Rect::new(0.0, h - 5.0 * r, w, 5.0 * r);
-        self.gfx.fill(bar, BG, 0.0);
-        self.gfx.fill(Rect::new(0.0, bar.y, w, 1.0), LINE, 0.0);
+        self.gfx.fill(bar, theme().bg, 0.0);
+        self.gfx.fill(Rect::new(0.0, bar.y, w, 1.0), theme().line, 0.0);
         if !self.layers.is_empty() {
             return;
         }
@@ -875,13 +878,13 @@ impl App {
         };
         let mut x = 4.0 * r;
         if !accept.is_empty() {
-            x = self.hint(Key::Cross, accept, x, cy, T2);
+            x = self.hint(Key::Cross, accept, x, cy, theme().t2);
         }
         if options {
-            x = self.hint(Key::Triangle, "Options", x, cy, T2);
+            x = self.hint(Key::Triangle, "Options", x, cy, theme().t2);
         }
-        x = self.hint(Key::Square, "Search", x, cy, T2);
-        self.hint(Key::Options, "Settings", x, cy, T2);
+        x = self.hint(Key::Square, "Search", x, cy, theme().t2);
+        self.hint(Key::Options, "Settings", x, cy, theme().t2);
         // Right: what works everywhere. Volume, and on Home the PS button's quick menu. Without
         // a controller, Esc: the quick menu on Home's first tile, Back anywhere else.
         let volume_x = self.volume_hint(cy, 1.0);
@@ -895,7 +898,7 @@ impl App {
         if let Some((key, q)) = right {
             let qw = self.gfx.measure(q, 1.125 * r, 400).0;
             let kw = self.key_width(key);
-            self.hint(key, q, volume_x - 2.25 * r - qw - 0.75 * r - kw, cy, T3);
+            self.hint(key, q, volume_x - 2.25 * r - qw - 0.75 * r - kw, cy, theme().t3);
         }
     }
 
@@ -910,7 +913,7 @@ impl App {
         let mut rx = start;
         rx += self.keycap(Key::L2, rx, cy) + 0.5 * r;
         rx += self.keycap(Key::R2, rx, cy) + 0.75 * r;
-        self.gfx.text(label, rx, cy - 0.73 * r, lw + 4.0, 1.125 * r, 400, T3.alpha(a), Align::Left, 0, 0.0);
+        self.gfx.text(label, rx, cy - 0.73 * r, lw + 4.0, 1.125 * r, 400, theme().t3.alpha(a), Align::Left, 0, 0.0);
         start
     }
 
@@ -922,12 +925,12 @@ impl App {
         let r = self.rem();
         let (w, h) = (self.gfx.width, self.gfx.height);
         let p = if self.motion() > 0.0 { ease(((now - at) / 320.0).clamp(0.0, 1.0)) as f32 } else { 1.0 };
-        self.gfx.fill(Rect::new(0.0, 0.0, w, h), SCRIM.alpha(p), 0.0);
+        self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().scrim.alpha(p), 0.0);
         // The menu takes the shelf's place; the art stays above it.
         let ph = h * 0.42;
         let panel = Rect::new(0.0, h - ph + (1.0 - p) * 3.0 * r, w, ph);
-        self.gfx.fill(panel, DEEP, 0.0);
-        self.gfx.fill(Rect::new(0.0, panel.y, w, 1.0), LINE, 0.0);
+        self.gfx.fill(panel, theme().deep, 0.0);
+        self.gfx.fill(Rect::new(0.0, panel.y, w, 1.0), theme().line, 0.0);
         let x0 = 4.0 * r;
         // The time, large, with the date on its baseline.
         let ty = panel.y + 3.0 * r;
@@ -936,8 +939,8 @@ impl App {
         let baseline = |size: f32| ty + big * 0.96 - size * 0.96;
         let clock = clock_text();
         let (cw, _) = self.gfx.measure(&clock, big, 500);
-        self.gfx.text(&clock, x0, ty, cw + 8.0, big, 500, T1.alpha(p), Align::Left, 0, -0.02);
-        self.gfx.text(&date_text(), x0 + cw + 1.5 * r, baseline(small), 40.0 * r, small, 400, T2.alpha(p), Align::Left, 0, 0.0);
+        self.gfx.text(&clock, x0, ty, cw + 8.0, big, 500, theme().t1.alpha(p), Align::Left, 0, -0.02);
+        self.gfx.text(&date_text(), x0 + cw + 1.5 * r, baseline(small), 40.0 * r, small, 400, theme().t2.alpha(p), Align::Left, 0, 0.0);
         // Right, on the same line: the controller's charge, and when the PC sleeps.
         let mut rx = w - x0;
         let sy = baseline(small);
@@ -948,16 +951,16 @@ impl App {
             let (tw, _) = self.gfx.measure(&text, small, 400);
             rx -= tw;
             let low = b <= 20 && !info.charging;
-            self.gfx.text(&text, rx, sy, tw + 4.0, small, 400, (if low { ACCENT } else { T2 }).alpha(p), Align::Left, 0, 0.0);
+            self.gfx.text(&text, rx, sy, tw + 4.0, small, 400, (if low { theme().accent } else { theme().t2 }).alpha(p), Align::Left, 0, 0.0);
             if info.charging
                 && let Some((n, svg)) = icons::icon("zap")
             {
                 rx -= 1.75 * r;
-                self.gfx.icon(n, svg, Rect::new(rx, icy - 0.625 * r, 1.25 * r, 1.25 * r), T2.alpha(p), false, 1.5);
+                self.gfx.icon(n, svg, Rect::new(rx, icy - 0.625 * r, 1.25 * r, 1.25 * r), theme().t2.alpha(p), false, 1.5);
             }
             if let Some((n, path)) = icons::brand("playstation") {
                 rx -= 2.0 * r;
-                self.gfx.icon(n, path, Rect::new(rx, icy - 0.7 * r, 1.4 * r, 1.4 * r), T3.alpha(p), true, 0.0);
+                self.gfx.icon(n, path, Rect::new(rx, icy - 0.7 * r, 1.4 * r, 1.4 * r), theme().t3.alpha(p), true, 0.0);
             }
             rx -= 2.5 * r;
         }
@@ -965,10 +968,10 @@ impl App {
             let text = format!("Sleeps at {}", clock_in((ms / 60_000.0).round() as u32));
             let (tw, _) = self.gfx.measure(&text, small, 400);
             rx -= tw;
-            self.gfx.text(&text, rx, sy, tw + 4.0, small, 400, T2.alpha(p), Align::Left, 0, 0.0);
+            self.gfx.text(&text, rx, sy, tw + 4.0, small, 400, theme().t2.alpha(p), Align::Left, 0, 0.0);
             if let Some((n, svg)) = icons::icon("sleep") {
                 rx -= 2.0 * r;
-                self.gfx.icon(n, svg, Rect::new(rx, icy - 0.7 * r, 1.4 * r, 1.4 * r), ACCENT.alpha(p), false, 1.5);
+                self.gfx.icon(n, svg, Rect::new(rx, icy - 0.7 * r, 1.4 * r, 1.4 * r), theme().accent.alpha(p), false, 1.5);
             }
         }
         // The controls: as wide as what they say, scrolled so the focused one shows.
@@ -1006,13 +1009,13 @@ impl App {
             x += widths[i] + gap;
         }
         let hy = panel.bottom() - 2.75 * r;
-        let mut hx = self.hint(Key::Cross, faces[fi].verb, x0, hy, T2.alpha(p));
+        let mut hx = self.hint(Key::Cross, faces[fi].verb, x0, hy, theme().t2.alpha(p));
         if ctls[fi] == Ctl::Music {
-            hx = self.hint(Key::L1, "Previous", hx, hy, T2.alpha(p));
-            hx = self.hint(Key::R1, "Next", hx, hy, T2.alpha(p));
+            hx = self.hint(Key::L1, "Previous", hx, hy, theme().t2.alpha(p));
+            hx = self.hint(Key::R1, "Next", hx, hy, theme().t2.alpha(p));
         }
-        hx = self.hint(Key::Options, "Settings", hx, hy, T2.alpha(p));
-        self.hint(self.back_key(), "Close", hx, hy, T2.alpha(p));
+        hx = self.hint(Key::Options, "Settings", hx, hy, theme().t2.alpha(p));
+        self.hint(self.back_key(), "Close", hx, hy, theme().t2.alpha(p));
         self.volume_hint(hy, p);
     }
 
@@ -1022,33 +1025,33 @@ impl App {
         let r = self.rem();
         let radius = 0.75 * r;
         if focused {
-            self.gfx.stroke(rect.inset(-4.0 - 1.5), T1.alpha(a), radius + 5.5, 3.0);
+            self.gfx.stroke(rect.inset(-4.0 - 1.5), theme().t1.alpha(a), radius + 5.5, 3.0);
         }
-        self.gfx.fill(rect, if focused { RAISED } else { CARD }, radius);
+        self.gfx.fill(rect, if focused { theme().raised } else { theme().card }, radius);
         if !focused {
-            self.gfx.stroke(rect.inset(0.5), LINE, radius, 1.0);
+            self.gfx.stroke(rect.inset(0.5), theme().line, radius, 1.0);
         }
         let art = Rect::new(rect.x + 1.5 * r, rect.y + 1.5 * r, rect.h - 3.0 * r, rect.h - 3.0 * r);
-        self.gfx.fill(art, DEEP, 0.4 * r);
+        self.gfx.fill(art, theme().deep, 0.4 * r);
         // The art fades in over the empty square; without art, a note stands in.
         if f.art.as_ref().and_then(|p| self.gfx.image(p, art, Fit::Cover, 0.4 * r, a)).is_none()
             && let Some((n, svg)) = icons::icon("music")
         {
             let s = 2.5 * r;
-            self.gfx.icon(n, svg, Rect::new(art.x + (art.w - s) / 2.0, art.y + (art.h - s) / 2.0, s, s), T3.alpha(a), false, 1.5);
+            self.gfx.icon(n, svg, Rect::new(art.x + (art.w - s) / 2.0, art.y + (art.h - s) / 2.0, s, s), theme().t3.alpha(a), false, 1.5);
         }
         let tx = art.right() + 1.25 * r;
         let tw = rect.right() - 1.5 * r - tx;
         let playing = f.verb == "Pause";
         let mut lx = tx;
         if playing {
-            self.gfx.fill(Rect::new(tx, rect.y + 1.5 * r + 0.45 * r, 0.5 * r, 0.5 * r), ACCENT.alpha(a), 0.25 * r);
+            self.gfx.fill(Rect::new(tx, rect.y + 1.5 * r + 0.45 * r, 0.5 * r, 0.5 * r), theme().accent.alpha(a), 0.25 * r);
             lx += 0.9 * r;
         }
-        self.gfx.text(f.label, lx, rect.y + 1.5 * r, tw, 1.125 * r, 400, (if playing { T2 } else { T3 }).alpha(a), Align::Left, 0, 0.0);
+        self.gfx.text(f.label, lx, rect.y + 1.5 * r, tw, 1.125 * r, 400, (if playing { theme().t2 } else { theme().t3 }).alpha(a), Align::Left, 0, 0.0);
         let vy = rect.bottom() - 1.4 * r - 1.375 * r * 1.3;
-        self.gfx.text(&f.app, tx, vy - 1.125 * r * 1.3 - 0.2 * r, tw, 1.125 * r, 400, (if focused { T2 } else { T3 }).alpha(a), Align::Left, 0, 0.0);
-        self.gfx.text(&f.value, tx, vy, tw, 1.375 * r, 500, T1.alpha(a), Align::Left, 0, 0.0);
+        self.gfx.text(&f.app, tx, vy - 1.125 * r * 1.3 - 0.2 * r, tw, 1.125 * r, 400, (if focused { theme().t2 } else { theme().t3 }).alpha(a), Align::Left, 0, 0.0);
+        self.gfx.text(&f.value, tx, vy, tw, 1.375 * r, 500, theme().t1.alpha(a), Align::Left, 0, 0.0);
     }
 
     /// One quick menu control: its icon, then what it is and its state. A state that is on
@@ -1057,29 +1060,29 @@ impl App {
         let r = self.rem();
         let radius = 0.75 * r;
         if focused {
-            self.gfx.stroke(rect.inset(-4.0 - 1.5), T1.alpha(a), radius + 5.5, 3.0);
+            self.gfx.stroke(rect.inset(-4.0 - 1.5), theme().t1.alpha(a), radius + 5.5, 3.0);
         }
-        self.gfx.fill(rect, if focused { RAISED } else { CARD }, radius);
+        self.gfx.fill(rect, if focused { theme().raised } else { theme().card }, radius);
         if !focused {
-            self.gfx.stroke(rect.inset(0.5), LINE, radius, 1.0);
+            self.gfx.stroke(rect.inset(0.5), theme().line, radius, 1.0);
         }
-        let ic = if f.on { ACCENT } else if focused { T1 } else { T2 };
+        let ic = if f.on { theme().accent } else if focused { theme().t1 } else { theme().t2 };
         let icon_rect = Rect::new(rect.x + 1.5 * r, rect.y + 1.5 * r, 1.75 * r, 1.75 * r);
         if let Some((n, svg)) = icons::icon(f.icon) {
             self.gfx.icon(n, svg, icon_rect, ic.alpha(a), false, 1.5);
         }
         if let Some(level) = f.level {
             let bar = Rect::new(icon_rect.right() + 1.25 * r, icon_rect.y + icon_rect.h / 2.0 - 0.1875 * r, rect.right() - icon_rect.right() - 2.75 * r, 0.375 * r);
-            self.gfx.fill(bar, T1.alpha(0.1 * a), 0.1875 * r);
-            self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * level.clamp(0.0, 1.0), bar.h), ACCENT.alpha(a), 0.1875 * r);
+            self.gfx.fill(bar, theme().t1.alpha(0.1 * a), 0.1875 * r);
+            self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * level.clamp(0.0, 1.0), bar.h), theme().accent.alpha(a), 0.1875 * r);
         }
         let tw = rect.w - 3.0 * r;
         let vy = rect.bottom() - 1.4 * r - 1.375 * r * 1.3;
         if f.value.is_empty() {
-            self.gfx.text(f.label, rect.x + 1.5 * r, vy, tw, 1.375 * r, 500, (if focused { T1 } else { T2 }).alpha(a), Align::Left, 0, 0.0);
+            self.gfx.text(f.label, rect.x + 1.5 * r, vy, tw, 1.375 * r, 500, (if focused { theme().t1 } else { theme().t2 }).alpha(a), Align::Left, 0, 0.0);
         } else {
-            self.gfx.text(f.label, rect.x + 1.5 * r, vy - 1.125 * r * 1.3 - 0.2 * r, tw, 1.125 * r, 400, (if focused { T2 } else { T3 }).alpha(a), Align::Left, 0, 0.0);
-            self.gfx.text(&f.value, rect.x + 1.5 * r, vy, tw, 1.375 * r, 500, (if f.on { ACCENT } else { T1 }).alpha(a), Align::Left, 0, 0.0);
+            self.gfx.text(f.label, rect.x + 1.5 * r, vy - 1.125 * r * 1.3 - 0.2 * r, tw, 1.125 * r, 400, (if focused { theme().t2 } else { theme().t3 }).alpha(a), Align::Left, 0, 0.0);
+            self.gfx.text(&f.value, rect.x + 1.5 * r, vy, tw, 1.375 * r, 500, (if f.on { theme().accent } else { theme().t1 }).alpha(a), Align::Left, 0, 0.0);
         }
     }
 
@@ -1101,30 +1104,30 @@ impl App {
             let rect = Rect::new(x, y, width, oh);
             let on = i == focus;
             if on {
-                self.gfx.fill(rect, RAISED, 10.0);
-                self.gfx.stroke(rect.inset(0.5), LINE, 10.0, 1.0);
+                self.gfx.fill(rect, theme().raised, 10.0);
+                self.gfx.stroke(rect.inset(0.5), theme().line, 10.0, 1.0);
             }
             let mut tx = x + r;
             if let Some((n, svg)) = o.icon.and_then(icons::icon) {
-                self.gfx.icon(n, svg, Rect::new(tx, y + 1.125 * r, 1.5 * r, 1.5 * r), if on { T1 } else { T3 }, false, 1.5);
+                self.gfx.icon(n, svg, Rect::new(tx, y + 1.125 * r, 1.5 * r, 1.5 * r), if on { theme().t1 } else { theme().t3 }, false, 1.5);
                 tx += 2.5 * r;
             }
             let room = if o.value.is_some() { 13.0 * r } else if o.switch.is_some() { 5.5 * r } else { r };
-            self.gfx.text(&o.label, tx, y + 0.98 * r, width - (tx - x) - room, 1.375 * r, 400, if on { T1 } else { T2 }, Align::Left, 0, 0.0);
+            self.gfx.text(&o.label, tx, y + 0.98 * r, width - (tx - x) - room, 1.375 * r, 400, if on { theme().t1 } else { theme().t2 }, Align::Left, 0, 0.0);
             if let Some(v) = &o.value {
-                self.gfx.text(v, x + width - 13.0 * r, y + 1.06 * r, 12.0 * r, 1.25 * r, 400, T3, Align::Right, 0, 0.0);
+                self.gfx.text(v, x + width - 13.0 * r, y + 1.06 * r, 12.0 * r, 1.25 * r, 400, theme().t3, Align::Right, 0, 0.0);
             }
             if let Some(sw) = o.switch {
                 let s = Rect::new(x + width - r - 3.25 * r, y + 0.875 * r, 3.25 * r, 2.0 * r);
-                self.gfx.fill(s, if sw { ACCENT } else { RAISED }, r);
+                self.gfx.fill(s, if sw { theme().accent } else { theme().raised }, r);
                 if !sw {
-                    self.gfx.stroke(s.inset(0.5), LINE, r, 1.0);
+                    self.gfx.stroke(s.inset(0.5), theme().line, r, 1.0);
                 }
                 let k = Rect::new(s.x + 0.25 * r + if sw { 1.25 * r } else { 0.0 }, s.y + 0.25 * r, 1.5 * r, 1.5 * r);
-                self.gfx.fill(k, if sw { INK } else { T2 }, 0.75 * r);
+                self.gfx.fill(k, if sw { theme().ink } else { theme().t2 }, 0.75 * r);
             }
             if let Some(d) = &o.detail {
-                self.gfx.text(d, tx, y + 3.1 * r, width - (tx - x) - r, r, 400, T3, Align::Left, 2, 0.0);
+                self.gfx.text(d, tx, y + 3.1 * r, width - (tx - x) - r, r, 400, theme().t3, Align::Left, 2, 0.0);
             }
             y += oh + 0.25 * r;
         }
@@ -1137,14 +1140,14 @@ impl App {
             let layer = self.layers[li].clone();
             match layer {
                 Layer::Sheet { title, sub, opts, focus, .. } => {
-                    self.gfx.fill(Rect::new(0.0, 0.0, w, h), SCRIM, 0.0);
+                    self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().scrim, 0.0);
                     let panel = Rect::new(w - 36.0 * r, 0.0, 36.0 * r, h);
-                    self.gfx.fill(panel, DEEP, 0.0);
-                    self.gfx.fill(Rect::new(panel.x, 0.0, 1.0, h), LINE, 0.0);
+                    self.gfx.fill(panel, theme().deep, 0.0);
+                    self.gfx.fill(Rect::new(panel.x, 0.0, 1.0, h), theme().line, 0.0);
                     let x = panel.x + 2.0 * r;
-                    self.gfx.text(&title, x + r, 3.0 * r, panel.w - 6.0 * r, 2.0 * r, 500, T1, Align::Left, 2, -0.02);
+                    self.gfx.text(&title, x + r, 3.0 * r, panel.w - 6.0 * r, 2.0 * r, 500, theme().t1, Align::Left, 2, -0.02);
                     let th = self.gfx.text_height(&title, 2.0 * r, 500, panel.w - 6.0 * r, 2);
-                    self.gfx.text(&sub, x + r, 3.0 * r + th + 0.5 * r, panel.w - 6.0 * r, 1.25 * r, 400, T3, Align::Left, 2, 0.0);
+                    self.gfx.text(&sub, x + r, 3.0 * r + th + 0.5 * r, panel.w - 6.0 * r, 1.25 * r, 400, theme().t3, Align::Left, 2, 0.0);
                     // Long lists scroll by whole options so the focused one stays above the hints
                     // and no option shows cut in half at either edge.
                     let start = 3.0 * r + th + 3.5 * r;
@@ -1168,28 +1171,28 @@ impl App {
                     self.draw_options(&opts, focus, x, start - off, width);
                     self.gfx.unclip();
                     let fy = h - 3.0 * r - 1.125 * r;
-                    let fx = self.hint(Key::Cross, "Select", x + r, fy, T2);
-                    self.hint(self.back_key(), "Back", fx, fy, T2);
+                    let fx = self.hint(Key::Cross, "Select", x + r, fy, theme().t2);
+                    self.hint(self.back_key(), "Back", fx, fy, theme().t2);
                 }
                 Layer::Dialog { title, body, opts, focus } => {
-                    self.gfx.fill(Rect::new(0.0, 0.0, w, h), SCRIM, 0.0);
+                    self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().scrim, 0.0);
                     let pw = 42.0 * r;
                     let tw = pw - 5.0 * r;
                     let tth = self.gfx.text_height(&title, 2.0 * r, 500, tw, 2);
                     let bh = self.gfx.text_height(&body, 1.375 * r, 400, tw, 6);
                     let ph = 2.5 * r + tth + 0.75 * r + bh + 2.0 * r + opts.len() as f32 * 4.0 * r + 1.75 * r;
                     let p = Rect::new((w - pw) / 2.0, (h - ph) / 2.0, pw, ph);
-                    self.gfx.fill(p, CARD, 20.0);
-                    self.gfx.stroke(p.inset(0.5), LINE, 20.0, 1.0);
-                    self.gfx.text(&title, p.x + 2.5 * r, p.y + 2.5 * r, tw, 2.0 * r, 500, T1, Align::Left, 2, -0.02);
+                    self.gfx.fill(p, theme().card, 20.0);
+                    self.gfx.stroke(p.inset(0.5), theme().line, 20.0, 1.0);
+                    self.gfx.text(&title, p.x + 2.5 * r, p.y + 2.5 * r, tw, 2.0 * r, 500, theme().t1, Align::Left, 2, -0.02);
                     let by = p.y + 2.5 * r + tth + 0.75 * r;
-                    self.gfx.text(&body, p.x + 2.5 * r, by, tw, 1.375 * r, 400, T2, Align::Left, 6, 0.0);
+                    self.gfx.text(&body, p.x + 2.5 * r, by, tw, 1.375 * r, 400, theme().t2, Align::Left, 6, 0.0);
                     self.draw_options(&opts, focus, p.x + 1.5 * r, by + bh + 2.0 * r, pw - 3.0 * r);
                     // Where the hint bar is: what ✕ and ○ do here.
                     let hy = h - 2.5 * r;
-                    let hx = self.hint(Key::Cross, "Select", 4.0 * r, hy, T2);
+                    let hx = self.hint(Key::Cross, "Select", 4.0 * r, hy, theme().t2);
                     let back = if opts.iter().any(|o| matches!(o.act, Act::StayAwake)) { "Stay awake" } else { "Back" };
-                    self.hint(self.back_key(), back, hx, hy, T2);
+                    self.hint(self.back_key(), back, hx, hy, theme().t2);
                 }
                 Layer::Launch { item, at } => self.draw_launch(item, at, now),
                 Layer::Keyboard(kb) => self.draw_keyboard(&kb),
@@ -1205,50 +1208,50 @@ impl App {
         let Some(it) = self.items.get(item).cloned() else { return };
         let m = self.motion();
         let t = if m > 0.0 { ((now - at) / 240.0).clamp(0.0, 1.0) as f32 } else { 1.0 };
-        self.gfx.fill(Rect::new(0.0, 0.0, w, h), DEEP.alpha(t), 0.0);
+        self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().deep.alpha(t), 0.0);
         let ph = h * 0.36;
         let pw = ph * 2.0 / 3.0;
         let p = Rect::new((w - pw) / 2.0, h / 2.0 - ph / 2.0 - h * 0.06, pw, ph);
         let grow = 0.9 + 0.1 * if m > 0.0 { ease(((now - at) / 560.0).clamp(0.0, 1.0)) as f32 } else { 1.0 };
         let drawn = it.art.capsule.as_ref().is_some_and(|cap| self.gfx.image_sized(cap, p.scaled(grow), (p.w, p.h), Fit::Cover, 12.0, t).is_some());
         if !drawn && !self.web_face(&it, p.scaled(grow), 12.0, t) {
-            self.gfx.fill(p.scaled(grow), CARD.alpha(t), 12.0);
+            self.gfx.fill(p.scaled(grow), theme().card.alpha(t), 12.0);
             let icon_ok = it.art.icon.as_ref().is_some_and(|icon| self.gfx.image_sized(icon, p.scaled(grow * 0.45), (p.w * 0.45, p.h * 0.45), Fit::Contain, 0.0, t).is_some());
             if !icon_ok && it.source == "web" {
-                let c = it.color.as_deref().and_then(Color::parse).unwrap_or(T1).alpha(t);
+                let c = it.color.as_deref().and_then(Color::parse).unwrap_or(theme().t1).alpha(t);
                 let q = p.scaled(grow);
                 self.gfx.text(&it.name, q.x + r, q.y + q.h / 2.0 - 1.6 * r, q.w - 2.0 * r, 2.5 * r, 600, c, Align::Center, 2, -0.02);
             }
         }
         let cy = h / 2.0 + 15.0 * r;
         let c = if m > 0.0 { ease(((now - at - 220.0) / 420.0).clamp(0.0, 1.0)) as f32 } else { 1.0 };
-        self.gfx.text(&it.name, 0.0, cy + (1.0 - c) * 8.0, w, 2.5 * r, 500, T1.alpha(c), Align::Center, 0, -0.02);
+        self.gfx.text(&it.name, 0.0, cy + (1.0 - c) * 8.0, w, 2.5 * r, 500, theme().t1.alpha(c), Align::Center, 0, -0.02);
         let bar = Rect::new((w - 12.0 * r) / 2.0, cy + 4.5 * r, 12.0 * r, 2.0);
-        self.gfx.fill(bar, RAISED, 1.0);
+        self.gfx.fill(bar, theme().raised, 1.0);
         let fill = 0.92 * ease(((now - at) / 6000.0).clamp(0.0, 1.0)) as f32;
-        self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * fill, bar.h), ACCENT, 1.0);
+        self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * fill, bar.h), theme().accent, 1.0);
     }
 
     fn draw_keyboard(&mut self, kb: &Keyboard) {
         let r = self.rem();
         let (w, h) = (self.gfx.width, self.gfx.height);
-        self.gfx.fill(Rect::new(0.0, 0.0, w, h), SCRIM, 0.0);
+        self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().scrim, 0.0);
         let sheet = Rect::new(0.0, h - 33.0 * r, w, 33.0 * r);
-        self.gfx.fill(sheet, DEEP, 0.0);
-        self.gfx.fill(Rect::new(0.0, sheet.y, w, 1.0), LINE, 0.0);
+        self.gfx.fill(sheet, theme().deep, 0.0);
+        self.gfx.fill(Rect::new(0.0, sheet.y, w, 1.0), theme().line, 0.0);
         let x0 = 4.0 * r;
         let (kw, kh, kg) = (4.5 * r, 3.5 * r, 0.5 * r);
         let kb_w = 10.0 * kw + 9.0 * kg;
         let search = kb.purpose == KbPurpose::Search;
         // The text field.
         let field = Rect::new(x0, sheet.y + 2.5 * r, kb_w, 3.75 * r);
-        self.gfx.fill(field, CARD, 0.75 * r);
-        self.gfx.stroke(field.inset(0.5), LINE, 0.75 * r, 1.0);
+        self.gfx.fill(field, theme().card, 0.75 * r);
+        self.gfx.stroke(field.inset(0.5), theme().line, 0.75 * r, 1.0);
         let size = 1.5 * r;
         let ty = field.y + (field.h - size * 1.3) / 2.0;
         let mut tx = field.x + 1.25 * r;
         if search && let Some((n, svg)) = icons::icon("search") {
-            self.gfx.icon(n, svg, Rect::new(tx, field.y + (field.h - 1.5 * r) / 2.0, 1.5 * r, 1.5 * r), T3, false, 1.5);
+            self.gfx.icon(n, svg, Rect::new(tx, field.y + (field.h - 1.5 * r) / 2.0, 1.5 * r, 1.5 * r), theme().t3, false, 1.5);
             tx += 2.5 * r;
         }
         let room = field.right() - tx - 1.25 * r;
@@ -1262,14 +1265,14 @@ impl App {
         // A secret is not shown on the TV.
         let shown = if kb.purpose == KbPurpose::DcSecret { "\u{2022}".repeat(kb.text.chars().count()) } else { kb.text.clone() };
         let caret_x = if kb.text.is_empty() {
-            self.gfx.text(placeholder, tx + 0.4 * r, ty, room, size, 400, T3, Align::Left, 0, 0.0);
+            self.gfx.text(placeholder, tx + 0.4 * r, ty, room, size, 400, theme().t3, Align::Left, 0, 0.0);
             tx
         } else {
-            self.gfx.text(&shown, tx, ty, room, size, 400, T1, Align::Left, 0, 0.0);
+            self.gfx.text(&shown, tx, ty, room, size, 400, theme().t1, Align::Left, 0, 0.0);
             tx + self.gfx.measure(&shown, size, 400).0.min(room)
         };
         if kb.result.is_none() {
-            self.gfx.fill(Rect::new(caret_x + 1.0, field.y + 0.85 * r, 2.0, field.h - 1.7 * r), ACCENT, 0.0);
+            self.gfx.fill(Rect::new(caret_x + 1.0, field.y + 0.85 * r, 2.0, field.h - 1.7 * r), theme().accent, 0.0);
         }
         // The keys.
         let ky = field.bottom() + 1.5 * r;
@@ -1278,9 +1281,9 @@ impl App {
             for (col, c) in chars.chars().enumerate() {
                 let rect = Rect::new(x0 + col as f32 * (kw + kg), ky + row as f32 * (kh + kg), kw, kh);
                 let focused = on_keys && kb.key == (row, col);
-                self.gfx.fill(rect, if focused { T1 } else { CARD }, 0.5 * r);
+                self.gfx.fill(rect, if focused { theme().t1 } else { theme().card }, 0.5 * r);
                 let label = if kb.shift { c.to_ascii_uppercase().to_string() } else { c.to_string() };
-                self.gfx.text(&label, rect.x, rect.y + (kh - 1.375 * r * 1.3) / 2.0, kw, 1.375 * r, 500, if focused { DEEP } else { T1 }, Align::Center, 0, 0.0);
+                self.gfx.text(&label, rect.x, rect.y + (kh - 1.375 * r * 1.3) / 2.0, kw, 1.375 * r, 500, if focused { theme().deep } else { theme().t1 }, Align::Center, 0, 0.0);
             }
         }
         let by = ky + 4.0 * (kh + kg);
@@ -1288,8 +1291,8 @@ impl App {
             let rect = Rect::new(x0 + c0 as f32 * (kw + kg), by, span as f32 * kw + (span - 1) as f32 * kg, kh);
             let focused = on_keys && kb.key.0 == 4 && kb.key.1 >= c0 && kb.key.1 < c0 + span;
             let lit = key == "shift" && kb.shift;
-            self.gfx.fill(rect, if focused { T1 } else if lit { RAISED } else { CARD }, 0.5 * r);
-            let c = if focused { DEEP } else if lit { ACCENT } else { T1 };
+            self.gfx.fill(rect, if focused { theme().t1 } else if lit { theme().raised } else { theme().card }, 0.5 * r);
+            let c = if focused { theme().deep } else if lit { theme().accent } else { theme().t1 };
             let icon = match key {
                 "space" => Some("space"),
                 "erase" => Some("backspace"),
@@ -1308,9 +1311,9 @@ impl App {
         if rw > 12.0 * r {
             if let KbPurpose::Rename(i) = kb.purpose {
                 let name = self.items.get(i).map_or(String::new(), |it| it.name.clone());
-                self.gfx.text("Renaming", rx, field.y + 0.2 * r, rw, 1.25 * r, 400, T3, Align::Left, 0, 0.0);
-                self.gfx.text(&name, rx, field.y + 2.0 * r, rw, 2.0 * r, 500, T1, Align::Left, 2, -0.02);
-                self.gfx.text("Done saves the name. Clear it and press Done to get the original name back.", rx, ky + 4.5 * r, rw.min(36.0 * r), 1.25 * r, 400, T3, Align::Left, 3, 0.0);
+                self.gfx.text("Renaming", rx, field.y + 0.2 * r, rw, 1.25 * r, 400, theme().t3, Align::Left, 0, 0.0);
+                self.gfx.text(&name, rx, field.y + 2.0 * r, rw, 2.0 * r, 500, theme().t1, Align::Left, 2, -0.02);
+                self.gfx.text("Done saves the name. Clear it and press Done to get the original name back.", rx, ky + 4.5 * r, rw.min(36.0 * r), 1.25 * r, 400, theme().t3, Align::Left, 3, 0.0);
             } else {
                 let title = if kb.text.trim().is_empty() {
                     "Type to find a game or app".to_owned()
@@ -1319,7 +1322,7 @@ impl App {
                 } else {
                     "Results".to_owned()
                 };
-                self.gfx.text(&title, rx, field.y + (field.h - 1.375 * r * 1.3) / 2.0, rw, 1.375 * r, 500, T2, Align::Left, 0, 0.0);
+                self.gfx.text(&title, rx, field.y + (field.h - 1.375 * r * 1.3) / 2.0, rw, 1.375 * r, 500, theme().t2, Align::Left, 0, 0.0);
                 // Results as a list: poster or icon, name, where it comes from. Rows line up
                 // with the keys, so Right from a key lands on the result beside it.
                 let colw = ((rw - 1.0 * r) / 2.0).min(30.0 * r);
@@ -1334,31 +1337,31 @@ impl App {
         // Hints.
         let hy = sheet.bottom() - 2.75 * r;
         let mut x = x0;
-        x = self.hint(Key::Cross, "Select", x, hy, T2);
-        x = self.hint(Key::Square, "Delete", x, hy, T2);
-        x = self.hint(Key::Triangle, "Space", x, hy, T2);
-        x = self.hint(Key::Options, "Done", x, hy, T2);
-        self.hint(self.back_key(), "Close", x, hy, T2);
+        x = self.hint(Key::Cross, "Select", x, hy, theme().t2);
+        x = self.hint(Key::Square, "Delete", x, hy, theme().t2);
+        x = self.hint(Key::Triangle, "Space", x, hy, theme().t2);
+        x = self.hint(Key::Options, "Done", x, hy, theme().t2);
+        self.hint(self.back_key(), "Close", x, hy, theme().t2);
     }
 
     fn search_result(&mut self, rect: Rect, i: usize, focused: bool) {
         let r = self.rem();
         let it = self.items[i].clone();
-        self.gfx.fill(rect, if focused { RAISED } else { CARD }, 0.5 * r);
+        self.gfx.fill(rect, if focused { theme().raised } else { theme().card }, 0.5 * r);
         if focused {
-            self.gfx.stroke(rect.inset(-3.5), T1, 0.5 * r + 3.5, 2.5);
+            self.gfx.stroke(rect.inset(-3.5), theme().t1, 0.5 * r + 3.5, 2.5);
         }
         let thumb = Rect::new(rect.x + 0.4 * r, rect.y + 0.4 * r, (rect.h - 0.8 * r) * 2.0 / 3.0, rect.h - 0.8 * r);
         let shown = it.art.capsule.as_ref().is_some_and(|cap| self.gfx.image(cap, thumb, Fit::Cover, 0.3 * r, 1.0).is_some())
             || it.art.icon.as_ref().is_some_and(|icon| self.gfx.image(icon, thumb.inset(0.2 * r), Fit::Contain, 0.0, 1.0).is_some());
         if !shown && let Some((n, svg)) = icons::icon(it.glyph.unwrap_or(if it.category == "games" { "play" } else { "app" })) {
-            self.gfx.icon(n, svg, thumb.inset(0.35 * r), T3, false, 1.5);
+            self.gfx.icon(n, svg, thumb.inset(0.35 * r), theme().t3, false, 1.5);
         }
         let tx = thumb.right() + 0.9 * r;
         let tw = rect.right() - tx - 0.75 * r;
-        self.gfx.text(&it.name, tx, rect.y + 0.45 * r, tw, 1.125 * r, 500, if focused { T1 } else { T2 }, Align::Left, 0, 0.0);
+        self.gfx.text(&it.name, tx, rect.y + 0.45 * r, tw, 1.125 * r, 500, if focused { theme().t1 } else { theme().t2 }, Align::Left, 0, 0.0);
         let meta = self.source_label(&it);
-        self.gfx.text(&meta, tx, rect.y + 1.95 * r, tw, 0.95 * r, 400, T3, Align::Left, 0, 0.0);
+        self.gfx.text(&meta, tx, rect.y + 1.95 * r, tw, 0.95 * r, 400, theme().t3, Align::Left, 0, 0.0);
     }
 
     fn draw_welcome(&mut self, opts: &[Opt], focus: usize, at: f64, now: f64) {
@@ -1366,10 +1369,10 @@ impl App {
         let (w, h) = (self.gfx.width, self.gfx.height);
         let m = self.motion();
         let fade = if m > 0.0 { ease(((now - at) / 600.0).clamp(0.0, 1.0)) as f32 } else { 1.0 };
-        self.gfx.fill(Rect::new(0.0, 0.0, w, h), DEEP.alpha(fade), 0.0);
+        self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().deep.alpha(fade), 0.0);
         let img = self.welcome_jpg.clone();
         self.gfx.image(&img, Rect::new(0.0, 0.0, w, h), Fit::CoverAt(0.5), 0.0, fade);
-        let d = |c: f32| DEEP.alpha(c * fade);
+        let d = |c: f32| theme().deep.alpha(c * fade);
         self.gfx.gradient(Rect::new(0.0, 0.0, w, h), &[(0.0, d(0.96)), (0.42, d(0.8)), (0.75, d(0.15)), (1.0, d(0.0))], false);
         self.gfx.gradient(Rect::new(0.0, h * 0.6, w, h * 0.4), &[(0.0, d(0.0)), (1.0, d(0.7))], true);
         let rise = |i: usize| {
@@ -1382,23 +1385,23 @@ impl App {
         let (p0, d0) = rise(0);
         let icon = self.icon_png.clone();
         self.gfx.image(&icon, Rect::new(x, y + d0, 3.0 * r, 3.0 * r), Fit::Contain, 0.0, p0);
-        self.gfx.text("Sofa", x + 4.0 * r, y + 0.55 * r + d0, 20.0 * r, 1.75 * r, 600, T1.alpha(p0), Align::Left, 0, 0.0);
+        self.gfx.text("Sofa", x + 4.0 * r, y + 0.55 * r + d0, 20.0 * r, 1.75 * r, 600, theme().t1.alpha(p0), Align::Left, 0, 0.0);
         y += 6.0 * r;
         let (p1, d1) = rise(1);
         let title = "Your PC, ready for the couch";
         let tth = self.gfx.text_height(title, 4.0 * r, 500, width, 2);
-        self.gfx.text(title, x, y + d1, width, 4.0 * r, 500, T1.alpha(p1), Align::Left, 2, -0.03);
+        self.gfx.text(title, x, y + d1, width, 4.0 * r, 500, theme().t1.alpha(p1), Align::Left, 2, -0.03);
         y += tth + 1.25 * r;
         let (p2, d2) = rise(2);
         let body = format!("Your games, apps and music in one place, made for a controller. {} in any game to come back here, and again for the quick menu.", self.home_press());
         let bh = self.gfx.text_height(&body, 1.5 * r, 400, width, 4);
-        self.gfx.text(&body, x, y + d2, width, 1.5 * r, 400, T2.alpha(p2), Align::Left, 4, 0.0);
+        self.gfx.text(&body, x, y + d2, width, 1.5 * r, 400, theme().t2.alpha(p2), Align::Left, 4, 0.0);
         y += bh + 3.0 * r;
         let (p3, d3) = rise(3);
         if p3 > 0.0 {
             self.draw_options(opts, focus, x - r, y + d3, 40.0 * r);
             let hy = h - 4.0 * r;
-            self.hint(Key::Cross, "Select", x, hy, T2.alpha(p3));
+            self.hint(Key::Cross, "Select", x, hy, theme().t2.alpha(p3));
         }
     }
 
@@ -1413,10 +1416,10 @@ impl App {
         let right = if matches!(self.layers.last(), Some(Layer::Sheet { .. })) { self.gfx.width - 38.0 * r } else { self.gfx.width - 4.0 * r };
         let rect = Rect::new(right - w, 6.0 * r + (1.0 - p) * 8.0, w, 2.0 * r + 1.5 * r + bh);
         self.gfx.fill(Rect::new(rect.x, rect.y + 4.0, rect.w, rect.h), Color(0.0, 0.0, 0.0, 0.2 * p), 14.0);
-        self.gfx.fill(rect, CARD.alpha(p), 14.0);
-        self.gfx.stroke(rect.inset(0.5), LINE.alpha(p), 14.0, 1.0);
-        self.gfx.text(&title, rect.x + 1.25 * r, rect.y + r, w - 2.5 * r, 1.125 * r, 500, T1.alpha(p), Align::Left, 0, 0.0);
-        self.gfx.text(&body, rect.x + 1.25 * r, rect.y + 2.75 * r, w - 2.5 * r, r, 400, T2.alpha(p), Align::Left, 3, 0.0);
+        self.gfx.fill(rect, theme().card.alpha(p), 14.0);
+        self.gfx.stroke(rect.inset(0.5), theme().line.alpha(p), 14.0, 1.0);
+        self.gfx.text(&title, rect.x + 1.25 * r, rect.y + r, w - 2.5 * r, 1.125 * r, 500, theme().t1.alpha(p), Align::Left, 0, 0.0);
+        self.gfx.text(&body, rect.x + 1.25 * r, rect.y + 2.75 * r, w - 2.5 * r, r, 400, theme().t2.alpha(p), Align::Left, 3, 0.0);
     }
 
     /// Start-up: Sofa's name on black, then Home fades in under it.
@@ -1428,9 +1431,9 @@ impl App {
         let r = self.rem();
         let (w, h) = (self.gfx.width, self.gfx.height);
         let a = 1.0 - ease(((t - 350.0) / 550.0).clamp(0.0, 1.0)) as f32;
-        self.gfx.fill(Rect::new(0.0, 0.0, w, h), DEEP.alpha(a), 0.0);
+        self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().deep.alpha(a), 0.0);
         let name = 1.0 - ease(((t - 250.0) / 350.0).clamp(0.0, 1.0)) as f32;
-        self.gfx.text("Sofa", 0.0, h / 2.0 - 1.9 * r, w, 2.75 * r, 600, T1.alpha(name.min(a)), Align::Center, 0, -0.02);
+        self.gfx.text("Sofa", 0.0, h / 2.0 - 1.9 * r, w, 2.75 * r, 600, theme().t1.alpha(name.min(a)), Align::Center, 0, -0.02);
     }
 }
 
