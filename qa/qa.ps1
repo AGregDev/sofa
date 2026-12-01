@@ -104,6 +104,7 @@ function State {
 # Back to Home's first tile with nothing open. Esc is Back, but on that tile it opens the quick
 # menu, so it is pressed only when there is somewhere to go back from.
 function First {
+  Start-Sleep -Milliseconds 400  # the last key's state line first
   $s = State
   if ($s.focus -ne '0,0' -or $s.layer -ne 'none' -or $s.tab -ne 'home') { Key Esc }
 }

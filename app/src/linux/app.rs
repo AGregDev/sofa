@@ -750,10 +750,12 @@ pub fn main() -> std::process::ExitCode {
     unsafe {
         libc::setlocale(libc::LC_TIME, c"".as_ptr());
     }
+    // Before any thread starts: a thread that does not block them would take SIGTERM, and its
+    // default action ended Sofa without saving (single_instance starts the first one).
+    catch_signals();
     if !single_instance(&socket_path(&data, qa), has("--relaunch")) {
         return ExitCode::SUCCESS;
     }
-    catch_signals();
     if !crate::linux::x11::available() {
         tell("Sofa", "Sofa needs an X11 or XWayland display. Start it from your desktop session.");
         return ExitCode::FAILURE;
