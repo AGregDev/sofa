@@ -1969,7 +1969,7 @@ dependencies = [
 
 [[package]]
 name = "sofa"
-version = "2.3.2"
+version = "2.4.0"
 dependencies = [
  "aes-gcm",
  "image",

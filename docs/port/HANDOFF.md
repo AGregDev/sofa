@@ -3,14 +3,13 @@
 Where Sofa stands, for the next session. Read [MAP.md](MAP.md) first, then the ADRs it
 points to, then `../../CLAUDE.md`.
 
-## State (2026-11-28, 2.3.2 released)
+## State (2026-12-01, 2.4.0 released)
 
-- Sofa 2.3.2 is the native app (ADR-008) for Windows and, new in 2.3, Linux (ADR-010), released
-  from `main` as v2.3.2 with `Sofa-Setup-2.3.2.exe` and `Sofa-Setup-2.3.2-x86_64.AppImage`. It
-  passes the automated QA run (76 checks) on both, `cargo test --workspace` and
-  `cargo clippy --workspace --all-targets` with no warnings. Of the manual checks only M21
-  (Spotify connect, for 2.2.2) and M25 (on the TV, for 2.2.1) were walked; none on Linux
-  hardware.
+- Sofa 2.4.0 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
+  from `main` as v2.4.0 with `Sofa-Setup-2.4.0.exe` and `Sofa-Setup-2.4.0-x86_64.AppImage`. It
+  passes the automated QA run (84 checks), `cargo test --workspace` and
+  `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
+  M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
 - Sofa is a finished product from 2.3.0 on: a new release no longer deprecates the ones before
   it (the user's decision, 2026-11-28). The releases before 2.3.0 still say they are
   deprecated, and so does 2.3.0's, marked before that decision; the README's "Versions" lists
@@ -18,6 +17,37 @@ points to, then `../../CLAUDE.md`.
 - It installs itself (`Sofa-Setup-<version>.exe`), replaces Sofa 1.x keeping
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
+
+## New in 2.4.0
+
+- **Quitting no longer crashes** (every exit did, exception 0x87A in KERNELBASE, since 2.0.0).
+  The app was left in `main.rs`'s thread-local `APP` and dropped while Windows was ending the
+  process. `main` now takes it out and shuts down in order: save, stop the ETW session,
+  `App::shutdown` (stops and joins the `dualsense`, `media`, `discord`, `spotify` and `images`
+  threads, a second at most; the DualSense read is cancelled with CancelIoEx), drop the app
+  (Direct2D, DXGI), `shell::unwatch_foreground`, `platform::release_input`, the hotkey, the
+  windows, CoUninitialize. QA Q6 quits 20 times. Linux dropped the app as a local already.
+- **Open programs are matched to their tiles** (`library::identify`, `App::window_of`). Start
+  menu entries with an app ID (RecompLauncher, Discord, Chrome) name their program only through
+  their shortcut: `--scan` now saves it as `exe` in `startmenu.json` (optional key), and `Item`
+  has `exe` (that, the entry's own path, or a RecompLauncher game's own file). `window_of` takes
+  any window a Running card would give the item; a window nothing names, whose program started
+  within a minute after Sofa launched something, is that item's (`library::launched_by`). QA
+  R6 (WM_QA_OPEN, 0x8000 + 18; Linux pipe `open <window>`) uses only its own stand-in window.
+- **Steam's Guide setting on Linux**: `crates/steam` counted only folders with `steam.exe`, so
+  the Linux build never changed it. It now accepts `steam.sh` and asks Steam through its own
+  command (`command_for`: `steam.exe`, Flatpak, Snap, `steam`). G16, G17.
+- **Esc on Home's first tile opens the quick menu** (`App::escape`, both systems), so Quit and
+  Power are reachable without a pad; Esc is Back elsewhere. Without a pad the hints show an Esc
+  keycap (`Key::Esc`, `back_key`; a QA run keeps the pad's hints). QA E1 to E3.
+- **Themes** (`Theme`, `THEMES`, `theme()`, `set_theme` at the top of `ui.rs`; setting
+  `theme`): Graphite, Midnight, Paper, OLED, High contrast, drawn at once. The hero has its own
+  wash (`hero_wash`, dark in Paper so light logos read). `themes_keep_text_readable` checks
+  4.5:1 for every text level on every surface; Graphite's `t3` became `#948e84` for it. QA C10
+  and `shots\24-theme-*.png`.
+- **Polish**: the launch screen shows Back and, after 10 s, that nothing opened yet
+  (`launch_slow`, state `launch:<id>:slow`, QA G4 and G5); Running cards drop closed windows
+  within 2 s while Sofa is in front; focus stays in place when the focused tile goes.
 
 ## New in 2.3.2
 
@@ -53,7 +83,7 @@ points to, then `../../CLAUDE.md`.
   for apps, MPRIS, `pactl`, Discord's socket, rustls, sealed secrets. The Windows build is as it
   was before (the same QA run, clippy clean). Platform code lives in `app/src/linux/`; see CLAUDE.md.
 - CI (`.github/workflows/linux.yml`) builds on Ubuntu 20.04, runs clippy, the tests and the
-  Linux QA run (`qa/qa.sh`, the same 76 checks) under Xvfb, packs
+  Linux QA run (`qa/qa.sh`, the same 84 checks since 2.4) under Xvfb, packs
   `Sofa-Setup-<version>-x86_64.AppImage`, and attaches it to a published release.
 - Not tried on Linux hardware: controllers, PS over a game on GNOME Wayland, Xorg and KDE, the
   lights, launching, sound, sleep (QA.md, LB2 to LB6 and LM1 to LM18).
@@ -187,6 +217,8 @@ points to, then `../../CLAUDE.md`.
 
 0. Linux: walk LB2 to LB6 and LM1 to LM18 on Ubuntu (GNOME, Wayland and Xorg) and on an
    Arch-based KDE system; then a GNOME Shell extension that lists and activates Wayland windows.
+   Ask the tester who reported the Xbox button (2026-11) to try 2.4.0: LM7, with Steam both
+   closed and open (the Linux Steam fix is unit tested only).
 
 1. Walk the manual checks in QA.md on the TV with a DualSense (M1 to M15) and record them
    (2.1.0 was released before they were walked).

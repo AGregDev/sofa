@@ -37,7 +37,7 @@ to start a game or switch apps.
    comes from the games' own art. No lag while moving, no flicker, no surprises,
    and no memory taken from the game you are playing.
 
-## Features (2.3)
+## Features (2.4)
 
 - Home rows: Running, Discord voice, Jump back in, Favorites, Games, Media, Apps
   (each long row ends with an "All ..." tile). ○ on Home returns to the first tile.

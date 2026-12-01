@@ -11,7 +11,7 @@ the PS button always takes you home, and the desktop stays out of sight until yo
 [![Release](https://img.shields.io/github/v/release/AGregDev/sofa?style=flat-square&color=f0a24b&labelColor=1c1a18)](https://github.com/AGregDev/sofa/releases/latest)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-efe9de?style=flat-square&labelColor=1c1a18)](#windows)
 [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-efe9de?style=flat-square&labelColor=1c1a18)](#linux)
-[![QA](https://img.shields.io/badge/QA-76%2F76%20on%20both-efe9de?style=flat-square&labelColor=1c1a18)](QA.md)
+[![QA](https://img.shields.io/badge/QA-84%2F84%20on%20both-efe9de?style=flat-square&labelColor=1c1a18)](QA.md)
 [![Memory](https://img.shields.io/badge/memory-under%2080%20MB-efe9de?style=flat-square&labelColor=1c1a18)](#small-and-fast)
 [![License: MIT](https://img.shields.io/badge/license-MIT-efe9de?style=flat-square&labelColor=1c1a18)](LICENSE)
 
@@ -43,7 +43,7 @@ Windows, and on Linux it is an X11 program drawn on the CPU, with the same look.
   </tr>
   <tr>
     <td><img src="docs/screenshots/search.jpg" alt="Search with the on-screen keyboard"><br><b>Search everything.</b> On-screen keyboard with Paste, results as you type, or just type on a keyboard.</td>
-    <td><img src="docs/screenshots/settings.jpg" alt="Settings sheet"><br><b>Settings from the pad.</b> Start with your PC, Home button, button layout, Steam, browser, sounds, motion.</td>
+    <td><img src="docs/screenshots/settings.jpg" alt="Settings sheet"><br><b>Settings from the pad.</b> Start with your PC, Home button, button layout, Steam, browser, sounds, motion, theme.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/quick-menu.jpg" alt="The quick menu over Home"><br><b>PS on Home: the quick menu.</b> What is playing (Spotify included), sound output, volume, microphone, sleep timer, performance and power, all from the pad.</td>
@@ -53,6 +53,10 @@ Windows, and on Linux it is an X11 program drawn on the CPU, with the same look.
     <td><img src="docs/screenshots/welcome.jpg" alt="First start"><br><b>Ready in one screen.</b> Start with your PC, keep Steam off the PS button, pick a button layout.</td>
     <td><img src="docs/screenshots/system.jpg" alt="System section"><br><b>Power and system.</b> Sleep, restart, go to the desktop and come back with PS, display and sound settings.</td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshots/theme-paper.jpg" alt="Home in the Paper theme"><br><b>Five themes.</b> Graphite, Midnight, Paper for a bright room, OLED and High contrast, switched at once from Settings.</td>
+    <td><img src="docs/screenshots/theme-midnight.jpg" alt="Home in the Midnight theme"><br><b>Still calm.</b> One accent for state, colour from the games' art, text that reads from the sofa in every theme.</td>
+  </tr>
 </table>
 
 ## Features
@@ -60,10 +64,13 @@ Windows, and on Linux it is an X11 program drawn on the CPU, with the same look.
 **A console home**
 - Starts with your PC and stays in front: the desktop, taskbar and Start menu never show unless you choose **Go to desktop**. The PS button brings Sofa back.
 - **PS button from any game or app** opens Home with that app first: resume, close or force close. Starting a second game asks first, and a game comes forward only once you let go of ✕, so it never reads the press.
-- **Steam stays off the PS button:** Sofa switches off Steam's own PS-button setting for you, and pushes Steam back down if it still grabs the screen.
+- **Steam stays off the PS button** (and the Xbox button): Sofa switches off Steam's own setting for you, on Windows and Linux, and pushes Steam back down if it still grabs the screen.
+- **Picking something that is already open switches to it**, a launcher such as RecompLauncher included, instead of starting it again.
 - Home rows: Running, Discord voice, Jump back in, Favorites, Games, Media, Music and Apps, each long row ending in an "All ..." tile. The hero tells you how long a game has been running and your total Steam play time.
 - **The quick menu (PS on Home):** a bedside clock with what is playing (Spotify, a browser, any player: play, pause, skip), sound output (TV, headphones, the controller), volume, microphone mute, a **sleep timer**, **performance** and power.
 - **Performance:** CPU and GPU use, memory and video memory, and **Show on screen**: a compact overlay with the same numbers and the frame rate of the game in front, which stays over every game and app. ([About the frame rate](#the-performance-overlay))
+- **Themes:** Graphite (Sofa's own), Midnight, Paper (light, for a bright room), OLED (pure black) and High contrast.
+- **No controller at hand?** The keyboard does everything; Esc on Home opens the quick menu, with Quit and Power.
 - Interface sounds, a short start-up, notices for controllers connecting and a low battery.
 
 **Your whole library**
@@ -81,7 +88,7 @@ Windows, and on Linux it is an X11 program drawn on the CPU, with the same look.
 
 ### Small and fast
 
-| | Sofa 1.3 (Electron) | Sofa 2.3 on Windows | Sofa 2.3 on Linux |
+| | Sofa 1.3 (Electron) | Sofa 2.4 on Windows | Sofa 2.4 on Linux |
 | --- | --- | --- | --- |
 | Memory on Home | 564 MB, 6 processes | 55 to 80 MB, 1 process | about 40 MB, 1 process |
 | Memory while a game runs | same | about 18 MB (Sofa gives its art back) | about 33 MB |
@@ -201,7 +208,7 @@ with DPAPI on Windows, with a key only your account can read on Linux.
 | PS | Home, from anywhere; on Home, the quick menu (or Create + Options, if you prefer) |
 | Mute | Mutes the microphone, from any game |
 
-Keyboard: arrows, Enter, Esc, Q and E for sections, M options, F search, O settings,
+Keyboard: arrows, Enter, Esc (on Home's first tile: the quick menu), Q and E for sections, M options, F search, O settings,
 the minus and equals keys for volume, Home for the quick menu, type to search, Ctrl+V to
 paste. On Windows **Ctrl+Alt+H** brings Sofa to the front from anywhere.
 
@@ -239,7 +246,7 @@ cargo build --release
 | `powershell -ExecutionPolicy Bypass -File qa\qa.ps1` | Automated QA: drives every screen, checks memory and CPU, writes `shots\qa.txt` |
 | `sofa.exe --windowed` | Runs in a window instead of full screen (`--log` writes `%TEMP%\sofa-native.log`) |
 
-Copy `sofa.exe` to a name containing "setup" (`Sofa-Setup-2.3.0.exe`) and it installs itself.
+Copy `sofa.exe` to a name containing "setup" (`Sofa-Setup-2.4.0.exe`) and it installs itself.
 
 ### Linux
 

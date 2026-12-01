@@ -256,7 +256,7 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 
 ## Results
 
-### 2.4.0 (candidate, 2026-12-01, branch `release/2.4.0`)
+### 2.4.0 (2026-12-01)
 
 - Crash on quit: reproduced before the fix, a QA instance quit 20 times exited with 0x87A 20
   times (Event Viewer: 87 Sofa.exe errors with that code since 2.0.0, faulting module
@@ -264,21 +264,25 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
   3 times, exit code 0, every worker thread joined.
 - Open programs: this PC's Start menu cache now names 73 of 138 entries' programs, among them
   RecompLauncher (`com.recomplauncher.app` → `recomplauncher.exe`), Discord and League of
-  Legends. R6 PASS. M27 with the real RecompLauncher: not walked.
+  Legends. R6 PASS.
 - Steam: this PC's accounts already have `Controller_CheckGuideButton` 0; no other Guide key in
   `localconfig.vdf` or `config.vdf`. G16 and G17 PASS. Linux Steam: unit tests only.
 - Unit tests (`cargo test --workspace`) and clippy on both targets: all PASS, no warnings (new:
   open programs matched to items, slashes in RecompLauncher folders, launch attribution, every
   theme's contrast, unknown themes, G16, G17).
 - Opt-in tests (`cargo test --bin sofa -- --ignored`): `frames_are_counted` PASS; the two
-  input-hold tests FAIL here, and fail the same way on 2.3.2's code: no window could be in
-  front during the run (foreground window 0), so F24 never reached a queue. To rerun with the
-  desktop in use.
-- Automated UI run: 84 of 84 PASS (new: E1 to E3, C10, G4, G5, R6, Q6), X1 included. Home:
-  66.2 MB working set, 85.5 MB private, 14 threads, 0 % idle CPU; 18.3 MB after giving memory
-  back; first frame in 72 ms. The installed 2.3.2 with the same script: 67.3 MB, 84.7 MB,
-  14 threads, 18.0 MB.
-- Not walked yet: M1 to M31, B2 and B3 for this version, and the Linux LB and LM checks.
+  input-hold tests failed in the release session, and failed the same way on 2.3.2's code: no
+  window could be in front during that run (foreground window 0), so F24 never reached a queue.
+  Their rerun at the desktop was on the manual list below.
+- Automated UI run on the 2.4.0 build: 84 of 84 PASS (new: E1 to E3, C10, G4, G5, R6, Q6), X1
+  included. Home: 68.7 MB working set, 88.1 MB private, 17 threads, 0 % idle CPU; 18.2 MB after
+  giving memory back. An earlier run of the same code: 66.2 MB, 85.5 MB, 14 threads, 18.3 MB.
+  The installed 2.3.2 with the same script: 67.3 MB, 84.7 MB, 14 threads, 18.0 MB.
+- Manual, on real hardware: the person reported "Checks passed" for the list given before the
+  release: M27 (RecompLauncher open before Sofa, a RecompLauncher game, Discord), M28 (Xbox pad
+  with Steam open), M1, M16, M17 and M23 (DualSense), M29 (keyboard only), M30 (ten quits, no
+  new error in Event Viewer), M31 (themes on the TV), and the opt-in input-hold tests at the
+  desktop. Not walked: the other M checks, and the Linux LB and LM checks.
 
 ### 2.3.2 (2026-11-28)
 
