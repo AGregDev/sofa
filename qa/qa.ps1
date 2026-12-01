@@ -407,6 +407,15 @@ Shot '12-launch' 400
 Key Esc
 Check 'G2 Back leaves the launch screen' ((State).layer -eq 'none') (State).layer
 Check 'G3 Launching records Jump back in' ($null -ne (Settings).recent.$tile) $tile
+# Nothing comes up in a QA run: after 10 s the launch screen says so, and Back still leaves it.
+Key Enter 1 300
+Start-Sleep -Milliseconds 10400
+Key Left
+$s = State
+Check 'G4 After 10 s with nothing open, the launch screen says it is taking a while' ($s.layer -eq "launch:$($tile):slow") $s.layer
+Shot '12b-launch-slow' 300
+Key Esc
+Check 'G5 and Back leaves it' ((State).layer -eq 'none') (State).layer
 
 # ---------- Running card ----------
 $stand = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Normal', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Sofa QA window'; `$f.ShowDialog()" -PassThru

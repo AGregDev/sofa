@@ -716,7 +716,15 @@ pub struct App {
     launched: Option<(String, f64)>,
     /// QA only: the stand-in window a library tile stands for (`qa_open`).
     qa_window: Option<isize>,
+    /// The launch screen has waited long enough to say that nothing opened yet.
+    pub(crate) launch_slow: bool,
+    /// When the Running cards' windows were last checked.
+    alive_at: f64,
 }
+
+/// How long the launch screen waits before saying nothing opened yet, and before it goes (ms).
+pub(crate) const LAUNCH_SLOW: f64 = 10_000.0;
+const LAUNCH_GIVE_UP: f64 = 60_000.0;
 
 const TABS: [(&str, &str); 7] = [("home", "Home"), ("games", "Games"), ("media", "Media"), ("music", "Music"), ("apps", "Apps"), ("social", "Social"), ("system", "System")];
 
@@ -818,6 +826,8 @@ impl App {
             xbox,
             launched: None,
             qa_window: None,
+            launch_slow: false,
+            alive_at: 0.0,
             tab: "home".into(),
             rows: Vec::new(),
             grid: false,
@@ -956,6 +966,7 @@ impl App {
     /// Rebuilds the current tab's rows, keeping focus on the same tile where it still exists.
     pub(crate) fn rebuild(&mut self, keep: bool) {
         let keep_id = keep.then(|| self.focused_tile_id()).flatten();
+        let keep_at = (keep && keep_id.is_some()).then_some(self.focus);
         let mut rows = Vec::new();
         self.grid = !matches!(self.tab.as_str(), "home" | "social" | "music");
         if self.tab == "social" {
@@ -1006,7 +1017,9 @@ impl App {
         self.rows = rows;
         self.scroll_x = self.rows.iter().map(|_| Tween::at(0.0)).collect();
         let found = keep_id.and_then(|id| self.rows.iter().enumerate().find_map(|(r, row)| row.tiles.iter().position(|t| self.tile_id(t) == id).map(|c| (r, c))));
-        self.focus = found.or_else(|| self.tab_focus.get(&self.tab).copied()).unwrap_or((0, 0));
+        // The focused tile went (its Running card closed): focus stays where it was, on the
+        // tile that took its place, instead of jumping to the start.
+        self.focus = found.or(keep_at).or_else(|| self.tab_focus.get(&self.tab).copied()).unwrap_or((0, 0));
         self.clamp_focus();
         self.scroll_y = Tween::at(0.0);
         self.reveal(0.0, false);
@@ -1575,6 +1588,7 @@ impl App {
             self.store.flush();
             self.items[i].last_played = epoch_ms();
             self.layers.push(Layer::Launch { item: i, at: now });
+            self.launch_slow = false;
         } else {
             self.shell.set_top(self.focused);
             self.toast(&format!("Couldn't open {}", it.name), if cfg!(windows) { "Windows didn't start it." } else { "It didn't start. Try it from the desktop." });
@@ -2497,17 +2511,30 @@ impl App {
         {
             self.show_hero(id, now);
         }
+        // Nothing came up yet: after 10 s the launch screen says so (drawn once, then still);
+        // after a minute it goes. A program that opens takes the screen and ends it sooner.
         if let Some(Layer::Launch { at, .. }) = self.layers.last()
-            && now - at > 7000.0
             && !self.shell.covering()
         {
-            self.layers.pop();
-            self.dirty = true;
+            let waited = now - at;
+            if waited > LAUNCH_GIVE_UP {
+                self.layers.pop();
+                self.dirty = true;
+            } else if waited > LAUNCH_SLOW && !self.launch_slow {
+                self.launch_slow = true;
+                self.dirty = true;
+            }
         }
         if let Some(t) = self.prune_at
             && now > t
         {
             self.prune_at = None;
+            self.prune_running();
+        }
+        // A window that closes while Sofa is in front loses its card within 2 s. Checking is a
+        // handful of IsWindow calls; the screen is drawn again only when a card goes.
+        if (self.focused || self.qa) && !self.running.is_empty() && !self.layers_hold_items() && now - self.alive_at > 2000.0 {
+            self.alive_at = now;
             self.prune_running();
         }
         if self.pending_rescan && !self.layers_hold_items() {
@@ -2568,7 +2595,7 @@ impl App {
             None => "none".to_owned(),
             Some(Layer::Sheet { title, focus, .. }) => format!("sheet:{title}:{focus}"),
             Some(Layer::Dialog { title, focus, .. }) => format!("dialog:{title}:{focus}"),
-            Some(Layer::Launch { item, .. }) => format!("launch:{}", self.items[*item].id),
+            Some(Layer::Launch { item, .. }) => format!("launch:{}{}", self.items[*item].id, if self.launch_slow { ":slow" } else { "" }),
             Some(Layer::Keyboard(kb)) => format!("keyboard:{:?}:{}:{}:{}", kb.purpose, kb.text, kb.hits.len(), kb.result.map_or(-1, |r| r as i64)),
             Some(Layer::Welcome { focus, .. }) => format!("welcome:{focus}"),
             Some(Layer::Quick { focus, .. }) => format!("quick:{}", focus.key()),

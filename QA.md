@@ -75,6 +75,8 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | G1 | Select shows the launch screen (nothing starts in QA) |
 | G2 | Back leaves the launch screen |
 | G3 | Launching records Jump back in |
+| G4 | After 10 s with nothing open, the launch screen says it is taking a while (state `launch:<id>:slow`); `shots\12b-launch-slow.png` |
+| G5 | and Back leaves it |
 | R1 | PS from an app adds a Running card, first and focused |
 | R2 | Triangle on Running opens its menu (Resume, Close, Force close) |
 | R3 | A closed app loses its card (PS on Home checks the cards before the quick menu opens) |

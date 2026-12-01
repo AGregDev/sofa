@@ -395,6 +395,16 @@ key Esc
 state
 c 'G2 Back leaves the launch screen' '[ "${S[layer]:-}" = none ]' "${S[layer]:-}"
 c 'G3 Launching records Jump back in' '[ "$(jq -r --arg t "$TILE" ".recent[\$t]" "$JSON")" != null ]' "$TILE"
+# Nothing comes up in a QA run: after 10 s the launch screen says so, and Back still leaves it.
+key Enter 1 300
+sleep 10.4
+key Left
+state
+c 'G4 After 10 s with nothing open, the launch screen says it is taking a while' '[ "${S[layer]:-}" = "launch:$TILE:slow" ]' "${S[layer]:-}"
+shot 12b-launch-slow 300
+key Esc
+state
+c 'G5 and Back leaves it' '[ "${S[layer]:-}" = none ]' "${S[layer]:-}"
 
 # ---------- Running card ----------
 xmessage -name sofaqa -title 'Sofa QA window' 'Sofa QA window' > /dev/null 2>&1 &

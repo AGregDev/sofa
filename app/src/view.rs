@@ -1230,6 +1230,16 @@ impl App {
         self.gfx.fill(bar, theme().raised, 1.0);
         let fill = 0.92 * ease(((now - at) / 6000.0).clamp(0.0, 1.0)) as f32;
         self.gfx.fill(Rect::new(bar.x, bar.y, bar.w * fill, bar.h), theme().accent, 1.0);
+        // Nothing came up yet: say so. Going back leaves it starting.
+        if self.launch_slow && !self.shell.covering() {
+            let line = format!("{} is taking a while to open. Going back leaves it starting.", it.name);
+            self.gfx.text(&line, 4.0 * r, cy + 7.0 * r, w - 8.0 * r, 1.25 * r, 400, theme().t2, Align::Center, 2, 0.0);
+        }
+        // Back to Home, centred at the bottom.
+        let key = self.back_key();
+        let label = "Back";
+        let total = self.key_width(key) + 0.75 * r + self.gfx.measure(label, 1.125 * r, 400).0;
+        self.hint(key, label, (w - total) / 2.0, h - 2.5 * r, theme().t2.alpha(c));
     }
 
     fn draw_keyboard(&mut self, kb: &Keyboard) {
