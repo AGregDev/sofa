@@ -97,6 +97,7 @@ pub enum Req {
 pub struct Social {
     tx: Option<Sender<Req>>,
     shared: Arc<Mutex<Voice>>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Social {
@@ -105,14 +106,26 @@ impl Social {
     pub fn start(data: PathBuf, cache: PathBuf, hwnd: isize, cfg: Value, enabled: bool) -> Social {
         let shared = Arc::new(Mutex::new(Voice { configured: configured(&cfg), ..Voice::default() }));
         if !enabled {
-            return Social { tx: None, shared };
+            return Social { tx: None, shared, thread: None };
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let state = shared.clone();
         let spawned = std::thread::Builder::new()
             .name("discord".into())
             .spawn(move || Worker { data, icons: cache.join("discord"), hwnd, shared: state, cfg, pipe: None, nonce: 0, ready: false, user: None, watching: None, dispatch: false }.run(rx));
-        Social { tx: spawned.is_ok().then_some(tx), shared }
+        let (tx, thread) = match spawned {
+            Ok(t) => (Some(tx), Some(t)),
+            Err(_) => (None, None),
+        };
+        Social { tx, shared, thread }
+    }
+
+    /// Quitting: the `discord` thread ends once no one is left to ask it anything (within half a
+    /// second, or after the request it is answering). Returns the thread to wait for.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    pub fn stop(&mut self) -> Option<std::thread::JoinHandle<()>> {
+        self.tx = None;
+        self.thread.take()
     }
 
     pub fn send(&self, r: Req) {

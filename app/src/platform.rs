@@ -118,6 +118,18 @@ pub fn hold_synthetic_input(hold: Hold) {
     }
 }
 
+/// Quitting: the hooks come off and their thread ends (its queue takes them in that order).
+pub fn release_input() {
+    hold_synthetic_input(Hold::Off);
+    if let Some(id) = HOOK_THREAD.get() {
+        // SAFETY: posting to our own hook thread.
+        unsafe {
+            let _ = PostThreadMessageW(*id, HOOK_OFF, WPARAM(0), LPARAM(0));
+            let _ = PostThreadMessageW(*id, WM_QUIT, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 /// Brings a window to the front from the background (the PS button while a game runs).
 pub fn focus(h: HWND) {
     // SAFETY: Win32 calls on window handles; AttachThreadInput is undone before returning.

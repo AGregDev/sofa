@@ -87,6 +87,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | Q3 | No welcome once set up |
 | Q4 | Settings were kept |
 | Q5 | Closing the window quits |
+| Q6 | Quits cleanly 20 times in a row, Quit Sofa and closing the window in turn: exit code 0 each time (until 2.4 every exit ended in exception 0x87A) |
 | X1 | QA touched nothing outside its folder (real settings, start with Windows, Steam's setting, shortcut, Installed apps) |
 | X2 | No errors in the log |
 
@@ -183,6 +184,7 @@ Linux differs:
 | R1 to R5 | The stand-in window is an `xmessage` |
 | P1 to P4 | Resident memory (`VmRSS`), CPU time and threads from `/proc` |
 | Q5 | The session ending (SIGTERM) saves and quits |
+| Q6 | Quit Sofa and SIGTERM in turn, 20 times: exit code 0 each time |
 | X1 | Untouched: `~/.config/sofa/sofa.json` and `key`, the autostart entry, the desktop entry, `~/.local/bin/sofa`, and Steam's setting in every `localconfig.vdf` |
 
 ### Unit tests and lints

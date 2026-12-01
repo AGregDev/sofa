@@ -2397,6 +2397,15 @@ impl App {
     pub fn save(&mut self) {
         self.store.flush();
     }
+
+    /// Quitting: asks every worker thread to end (controller, players, Discord, Spotify,
+    /// pictures) and waits for them, at most a second in all. Returns the names of those still
+    /// running.
+    #[cfg(windows)]
+    pub fn shutdown(&mut self) -> Vec<String> {
+        let threads: Vec<_> = [self.input.stop(), self.media.stop(), self.social.stop(), self.spotify.stop(), self.gfx.stop_decoder()].into_iter().flatten().collect();
+        crate::join_within(threads, 1000)
+    }
 }
 
 #[cfg(windows)]

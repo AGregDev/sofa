@@ -35,11 +35,14 @@ pub enum Cmd {
     Previous,
     /// Windows reported a change: read the session again.
     Refresh,
+    /// Sofa is quitting: the thread lets go of Windows' sessions and ends.
+    Quit,
 }
 
 pub struct Media {
     tx: Option<Sender<Cmd>>,
     state: Arc<Mutex<Option<NowPlaying>>>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Media {
@@ -48,12 +51,20 @@ impl Media {
     pub fn start(cache: PathBuf, hwnd: isize, enabled: bool) -> Media {
         let state = Arc::new(Mutex::new(None));
         if !enabled {
-            return Media { tx: None, state };
+            return Media { tx: None, state, thread: None };
         }
         let (tx, rx) = channel();
         let (shared, events) = (state.clone(), tx.clone());
-        let _ = std::thread::Builder::new().name("media".into()).spawn(move || media_thread(rx, events, shared, cache, hwnd));
-        Media { tx: Some(tx), state }
+        let thread = std::thread::Builder::new().name("media".into()).spawn(move || media_thread(rx, events, shared, cache, hwnd)).ok();
+        Media { tx: Some(tx), state, thread }
+    }
+
+    /// Quitting: asks the `media` thread to end. Returns the thread to wait for.
+    pub fn stop(&mut self) -> Option<std::thread::JoinHandle<()>> {
+        if let Some(tx) = self.tx.take() {
+            let _ = tx.send(Cmd::Quit);
+        }
+        self.thread.take()
     }
 
     pub fn send(&self, c: Cmd) {
@@ -106,13 +117,16 @@ fn media_thread(rx: Receiver<Cmd>, tx: Sender<Cmd>, state: Arc<Mutex<Option<NowP
     let mut art_for = String::new();
     let _ = tx.send(Cmd::Refresh);
     for cmd in rx {
+        if matches!(cmd, Cmd::Quit) {
+            break;
+        }
         let session = manager.GetCurrentSession().ok();
         if let Some(s) = &session {
             let _ = match cmd {
                 Cmd::Toggle => s.TryTogglePlayPauseAsync().and_then(|o| o.join()),
                 Cmd::Next => s.TrySkipNextAsync().and_then(|o| o.join()),
                 Cmd::Previous => s.TrySkipPreviousAsync().and_then(|o| o.join()),
-                Cmd::Refresh => Ok(true),
+                Cmd::Refresh | Cmd::Quit => Ok(true),
             };
         }
         if watched.as_ref().map(|w| &w.0) != session.as_ref() {
@@ -145,6 +159,11 @@ fn media_thread(rx: Receiver<Cmd>, tx: Sender<Cmd>, state: Arc<Mutex<Option<NowP
                 let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_MEDIA, WPARAM(0), LPARAM(0));
             }
         }
+    }
+    // Quitting: the session's change handlers go before the manager does.
+    if let Some((w, a, b)) = watched.take() {
+        let _ = w.RemoveMediaPropertiesChanged(a);
+        let _ = w.RemovePlaybackInfoChanged(b);
     }
 }
 

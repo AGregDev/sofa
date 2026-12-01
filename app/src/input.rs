@@ -136,6 +136,9 @@ pub struct Input {
     xconnected: [bool; 4],
     #[cfg(windows)]
     xprobe_at: f64,
+    /// The `dualsense` thread, joined when Sofa quits.
+    #[cfg(windows)]
+    ds_thread: Option<std::thread::JoinHandle<()>>,
     /// The evdev pads (Linux), read by the `pads` thread.
     #[cfg(target_os = "linux")]
     ev: Arc<Mutex<crate::linux::pads::EvState>>,
@@ -166,8 +169,9 @@ impl Input {
         let lights = Arc::new(Mutex::new(Lights::default()));
         let (shared, wanted) = (ds.clone(), lights.clone());
         let h = hwnd.0 as isize;
-        let _ = std::thread::Builder::new().name("dualsense".into()).spawn(move || dualsense_thread(shared, wanted, h, start));
+        let ds_thread = std::thread::Builder::new().name("dualsense".into()).spawn(move || dualsense_thread(shared, wanted, h, start)).ok();
         Input {
+            ds_thread,
             layout: "auto".into(),
             kind: PadKind::PlayStation,
             held: [false; 14],
@@ -196,6 +200,12 @@ impl Input {
     /// XInput is polled: no press of its waits unseen.
     fn other_down(&self, _now: f64) -> bool {
         false
+    }
+
+    /// Quitting: asks the `dualsense` thread to end. Returns the thread to wait for.
+    pub fn stop(&mut self) -> Option<std::thread::JoinHandle<()>> {
+        stop_dualsense();
+        self.ds_thread.take()
     }
 
     fn xinput(&mut self, now: f64) -> Option<Pad> {
@@ -654,13 +664,36 @@ impl Hid for WinHid {
     }
 }
 
+/// Sofa is quitting: the `dualsense` thread ends.
+#[cfg(windows)]
+static DS_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The DualSense handle the thread reads (0: none), so quitting can cancel the read it waits in.
+#[cfg(windows)]
+static DS_HANDLE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
 #[cfg(windows)]
 fn dualsense_thread(shared: Arc<Mutex<(Pad, PadInfo)>>, wanted: Arc<Mutex<Lights>>, hwnd: isize, start: std::time::Instant) {
-    loop {
+    use std::sync::atomic::Ordering::SeqCst;
+    while !DS_STOP.load(SeqCst) {
         let Some((h, bt, len, out_len)) = find_dualsense() else {
-            std::thread::sleep(std::time::Duration::from_secs(3));
+            // Looks again every 3 s, and sees a quit within 0.1 s.
+            for _ in 0..30 {
+                if DS_STOP.load(SeqCst) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
             continue;
         };
+        DS_HANDLE.store(h.0 as isize, SeqCst);
+        if DS_STOP.load(SeqCst) {
+            DS_HANDLE.store(0, SeqCst);
+            // SAFETY: closing the handle this loop opened.
+            unsafe {
+                let _ = CloseHandle(h);
+            }
+            return;
+        }
         if bt {
             // Reading the calibration report switches a Bluetooth DualSense to full reports.
             let mut feature = [0u8; 41];
@@ -669,12 +702,28 @@ fn dualsense_thread(shared: Arc<Mutex<(Pad, PadInfo)>>, wanted: Arc<Mutex<Lights
             let _ = unsafe { HidD_GetFeature(h, feature.as_mut_ptr().cast(), feature.len() as u32) };
         }
         dualsense_session(&mut WinHid(h), bt, len, out_len, &shared, &wanted, hwnd, start);
+        DS_HANDLE.store(0, SeqCst);
         // SAFETY: closing the handle this loop opened.
         unsafe {
             let _ = CloseHandle(h);
         }
         if let Ok(mut g) = shared.lock() {
             g.1 = PadInfo::default();
+        }
+    }
+}
+
+/// Quitting: ends the `dualsense` thread (the read it waits in is cancelled).
+#[cfg(windows)]
+fn stop_dualsense() {
+    use std::sync::atomic::Ordering::SeqCst;
+    DS_STOP.store(true, SeqCst);
+    let h = DS_HANDLE.load(SeqCst);
+    if h != 0 {
+        // SAFETY: cancels I/O on the handle the thread opened; it fails harmlessly when the thread
+        // closed it just now.
+        unsafe {
+            let _ = windows::Win32::System::IO::CancelIoEx(HANDLE(h as *mut _), None);
         }
     }
 }

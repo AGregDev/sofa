@@ -40,12 +40,27 @@ unsafe extern "system" fn on_foreground(_: HWINEVENTHOOK, _: u32, hwnd: HWND, _:
     FOREGROUND.with(|f| f.borrow_mut().push(hwnd.0 as isize));
 }
 
+/// The foreground hook, removed when Sofa quits.
+#[cfg(windows)]
+static HOOK: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
 /// Asks Windows to tell Sofa whenever another window comes to the front.
 #[cfg(windows)]
 pub fn watch_foreground() {
     // SAFETY: an out-of-context hook delivered on this thread's message loop.
-    unsafe {
-        let _ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
+    let hook = unsafe { SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT) };
+    HOOK.store(hook.0 as isize, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Removes the foreground hook (quitting).
+#[cfg(windows)]
+pub fn unwatch_foreground() {
+    let h = HOOK.swap(0, std::sync::atomic::Ordering::Relaxed);
+    if h != 0 {
+        // SAFETY: the hook this thread installed in `watch_foreground`.
+        unsafe {
+            let _ = windows::Win32::UI::Accessibility::UnhookWinEvent(HWINEVENTHOOK(h as *mut _));
+        }
     }
 }
 

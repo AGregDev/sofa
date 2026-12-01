@@ -440,12 +440,30 @@ c 'Q2 Quit Sofa closes it' 'gone "$PID" 4'
 # ---------- Second start ----------
 start_sofa
 pause 800
-key Esc
+key Left
 state
 c 'Q3 No welcome once set up' '[ "${S[layer]:-}" = none ]' "${S[layer]:-}"
 c 'Q4 Settings were kept' '[ "$(setting .settings.controllerLayout)" = ps ]'
 kill -TERM "$PID"
 c 'Q5 The session ending (SIGTERM) quits' 'gone "$PID" 4'
+
+# ---------- Quitting, again and again ----------
+# Quit Sofa and the session ending, in turn: exit code 0 each time.
+CODES=()
+for ((q = 0; q < 20; q++)); do
+  start_sofa
+  pause $((300 + RANDOM % 900))
+  if ((q % 2 == 0)); then ctl quit; else kill -TERM "$PID"; fi
+  if gone "$PID" 8; then
+    wait "$PID"
+    CODES+=("$?")
+  else
+    kill -KILL "$PID" 2> /dev/null
+    CODES+=(hang)
+  fi
+done
+BAD=$(printf '%s\n' "${CODES[@]}" | grep -vc '^0$')
+c 'Q6 Quits cleanly 20 times in a row (exit code 0)' '[ "$BAD" = 0 ]' "${CODES[*]}"
 
 # ---------- The real world ----------
 AFTER=$(fingerprint)

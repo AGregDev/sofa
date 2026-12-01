@@ -445,12 +445,26 @@ Check 'Q2 Quit Sofa closes it' $quit
 # ---------- Second start ----------
 $p = Start-Sofa
 Start-Sleep -Milliseconds 800
-Key Esc
+Key Left
 $s = State
 Check 'Q3 No welcome once set up' ($s.layer -eq 'none') $s.layer
 Check 'Q4 Settings were kept' ((Settings).settings.controllerLayout -eq 'ps')
 [QaWin]::PostMessage($script:h, 0x0010, [IntPtr]0, [IntPtr]0) | Out-Null
 Check 'Q5 Closing the window quits' ($p.WaitForExit(4000))
+
+# ---------- Quitting, again and again ----------
+# Until 2.4 every exit ended in exception 0x87A (the graphics were released while Windows was
+# already ending the process). Quit Sofa and closing the window, in turn: exit code 0 each time.
+$codes = @()
+for ($k = 0; $k -lt 20; $k++) {
+  $q = Start-Sofa
+  $null = $q.Handle
+  Start-Sleep -Milliseconds (300 + (Get-Random -Maximum 900))
+  if ($k % 2 -eq 0) { Key O 1 120; Key Down 12 60; Key Enter 1 60 } else { [QaWin]::PostMessage($script:h, 0x0010, [IntPtr]0, [IntPtr]0) | Out-Null }
+  if ($q.WaitForExit(8000)) { $codes += ('0x{0:X}' -f $q.ExitCode) } else { $codes += 'hang'; Stop-Process -Id $q.Id -Force }
+}
+$bad = @($codes | Where-Object { $_ -ne '0x0' }).Count
+Check 'Q6 Quits cleanly 20 times in a row (exit code 0)' ($bad -eq 0) $(if ($bad) { $codes -join ' ' } else { '' })
 
 # ---------- The real world ----------
 $after = Fingerprint

@@ -105,6 +105,7 @@ pub enum Req {
 pub struct Spotify {
     tx: Option<Sender<Req>>,
     shared: Arc<Mutex<Music>>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Spotify {
@@ -114,14 +115,26 @@ impl Spotify {
         let user = cfg.get("user").and_then(Value::as_str).map(str::to_owned);
         let shared = Arc::new(Mutex::new(Music { configured: configured(&cfg), user, ..Music::default() }));
         if !enabled {
-            return Spotify { tx: None, shared };
+            return Spotify { tx: None, shared, thread: None };
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let state = shared.clone();
         let spawned = std::thread::Builder::new()
             .name("spotify".into())
             .spawn(move || Worker { data, covers: cache.join("spotify"), hwnd, shared: state, cfg, access: None, user_id: None }.run(rx));
-        Spotify { tx: spawned.is_ok().then_some(tx), shared }
+        let (tx, thread) = match spawned {
+            Ok(t) => (Some(tx), Some(t)),
+            Err(_) => (None, None),
+        };
+        Spotify { tx, shared, thread }
+    }
+
+    /// Quitting: the `spotify` thread ends once no one is left to ask it anything (after the
+    /// request it is answering). Returns the thread to wait for.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    pub fn stop(&mut self) -> Option<std::thread::JoinHandle<()>> {
+        self.tx = None;
+        self.thread.take()
     }
 
     pub fn send(&self, r: Req) {

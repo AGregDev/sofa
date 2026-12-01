@@ -133,6 +133,25 @@ pub fn log(line: &str) {
     }
 }
 
+/// Waits until the threads have ended, at most `ms` in all, and returns the names of those that
+/// still run. A thread stuck in a system call is left to the end of the process.
+#[cfg(windows)]
+pub(crate) fn join_within(threads: Vec<std::thread::JoinHandle<()>>, ms: u64) -> Vec<String> {
+    let until = Instant::now() + std::time::Duration::from_millis(ms);
+    let mut left = threads;
+    while !left.is_empty() && Instant::now() < until {
+        let (done, running): (Vec<_>, Vec<_>) = left.into_iter().partition(std::thread::JoinHandle::is_finished);
+        for t in done {
+            let _ = t.join();
+        }
+        left = running;
+        if !left.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+    left.iter().map(|t| t.thread().name().unwrap_or("?").to_owned()).collect()
+}
+
 #[cfg(windows)]
 fn qa() -> bool {
     QA.get().copied().unwrap_or(false)
@@ -796,9 +815,31 @@ fn main() -> Result<()> {
                 MsgWaitForMultipleObjects(None, false, wait, QS_ALLINPUT);
             }
         }
-        with_app(|app| app.save());
-        // The frame rate's ETW session outlives Sofa unless it is stopped.
-        perf::watch_frames(false);
+        // Shutdown, in order. Until 2.4 the app was left in its thread-local and dropped while
+        // Windows was already ending the process, and releasing Direct2D and the swap chain
+        // there raised exception 0x87A on every exit.
+        let app = APP.with(|a| a.borrow_mut().take());
+        if let Some(mut app) = app {
+            app.save();
+            // The frame rate's ETW session outlives Sofa unless it is stopped.
+            perf::watch_frames(false);
+            // Worker threads end first (at most a second in all), so nothing of theirs runs
+            // while what they post to goes away.
+            let left = app.shutdown();
+            log(&format!("quit: threads stopped, still running: {left:?}"));
+            // Direct2D, DXGI, DirectWrite and the overlay's bitmap, released here on the
+            // thread that made them, while the window is still there.
+            drop(app);
+        }
+        shell::unwatch_foreground();
+        platform::release_input();
+        let _ = UnregisterHotKey(Some(hwnd), 1);
+        if overlay != 0 {
+            let _ = DestroyWindow(HWND(overlay as *mut _));
+        }
+        let _ = DestroyWindow(hwnd);
+        windows::Win32::System::Com::CoUninitialize();
+        log("quit: done");
         if relaunch && let Ok(exe) = std::env::current_exe() {
             let mut rest: Vec<String> = args.iter().skip(1).filter(|a| *a != "--relaunch").cloned().collect();
             rest.push("--relaunch".into());

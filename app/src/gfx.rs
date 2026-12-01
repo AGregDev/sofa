@@ -87,6 +87,10 @@ fn decoder_thread(rx: Receiver<ImageKey>, tx: Sender<Decoded>, hwnd: isize) {
             let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_IMAGE, WPARAM(0), LPARAM(0));
         }
     }
+    // Quitting: WIC goes before COM does on this thread.
+    drop(wic);
+    // SAFETY: pairs the CoInitializeEx above; nothing of COM's is used after it here.
+    unsafe { CoUninitialize() };
 }
 
 fn decode(wic: &IWICImagingFactory, key: &ImageKey) -> Result<(u32, u32, Vec<u8>)> {
@@ -195,6 +199,8 @@ pub struct Gfx {
     image_bytes: u64,
     requests: Sender<ImageKey>,
     decoded: Receiver<Decoded>,
+    /// The `images` thread, joined when Sofa quits.
+    decoder: Option<std::thread::JoinHandle<()>>,
     frame: u64,
     pub now: f64,
     /// Sofa's window: the overlay goes on its screen.
@@ -225,6 +231,14 @@ fn image_budget(width: f32, height: f32) -> u64 {
 }
 
 impl Gfx {
+    /// Quitting: the `images` thread ends after the picture it is decoding. Returns the thread
+    /// to wait for.
+    pub fn stop_decoder(&mut self) -> Option<std::thread::JoinHandle<()>> {
+        // A sender whose receiver is already gone stands in; the real one is dropped here.
+        self.requests = channel::<ImageKey>().0;
+        self.decoder.take()
+    }
+
     pub fn new(hwnd: HWND, font_woff2: &[u8]) -> Result<Gfx> {
         // SAFETY: Direct2D/DirectWrite/D3D11/DXGI creation with valid arguments; every
         // interface returned is owned by the struct.
@@ -285,7 +299,7 @@ impl Gfx {
             let (requests, rx) = channel::<ImageKey>();
             let (tx, decoded) = channel::<Decoded>();
             let h = hwnd.0 as isize;
-            std::thread::Builder::new().name("images".into()).spawn(move || decoder_thread(rx, tx, h)).map_err(|_| Error::from(E_FAIL))?;
+            let decoder = Some(std::thread::Builder::new().name("images".into()).spawn(move || decoder_thread(rx, tx, h)).map_err(|_| Error::from(E_FAIL))?);
             let mut g = Gfx {
                 factory,
                 dwrite,
@@ -308,6 +322,7 @@ impl Gfx {
                 image_bytes: 0,
                 requests,
                 decoded,
+                decoder,
                 frame: 0,
                 now: 0.0,
                 hwnd,
