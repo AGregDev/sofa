@@ -33,6 +33,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | E1 | A keyboard and no controller: Esc on Home's first tile, nothing open, opens the quick menu |
 | E2 | Power is reachable in it with the arrows |
 | E3 | Esc in the quick menu closes it |
+| E4 | A fresh Right past its last control goes round to the first, and Left back again; a held direction stops at the end |
 | U1 | PS on Home opens the quick menu, what is playing first (a made-up track in QA) |
 | U2 | ✕ pauses what is playing |
 | U3 | Right moves along the quick menu |
@@ -179,6 +180,8 @@ New in 2.4:
 | M29 | Keyboard only, no controller connected: the hint bar shows Esc; Esc on Home's first tile opens the quick menu, the arrows reach Power, Enter opens it, and Quit Sofa quits; Esc elsewhere goes back; Esc in the menu closes it |
 | M30 | Quit Sofa from Settings and from the quick menu's Power, ten times: no crash dialog, and Event Viewer (Windows Logs, Application) has no new Sofa.exe error 1000 |
 | M31 | Each theme on the TV from the couch: text readable, the focused tile clear, Paper usable in a bright room, OLED black where the TV is black; switching draws at once |
+| M32 | Another program in front, Sofa closed: start Sofa from the Start menu and keep the mouse still. No spinning "starting" pointer stays over Sofa |
+| M33 | DualSense: Left on the quick menu's first control goes to Power, Right on Power to the first; on a Home row the same between its first and last tile; holding a direction stops at the end |
 
 ## 6. Linux
 
@@ -188,7 +191,7 @@ New in 2.4:
 xvfb-run -a -s "-screen 0 1920x1080x24" bash qa/qa.sh target/release/sofa shots/linux
 ```
 
-The same 84 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
+The same 85 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
 (`.github/workflows/linux.yml`) on every push under Xvfb. Sofa runs with `--qa --size
 1600x900`: its own folder in `$TMPDIR/sofa-qa`, no window-manager watch, nothing launched,
 installed or changed outside that folder. The run drives it through the QA control pipe
@@ -255,6 +258,20 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 | LM18 | Performance: an NVIDIA card (proprietary driver) and an AMD card show their use and video memory as `nvidia-smi` and `amdgpu_top` do; an Intel card says it is not reported. The overlay stays over a Proton game on GNOME (Wayland and Xorg) and KDE |
 
 ## Results
+
+### 2.4.1 (2026-12-08)
+
+- Starting Sofa no longer leaves Windows' "starting" pointer (arrow and spinner) up. The loop
+  only peeked at messages, and Windows ends that pointer at a program's first GetMessage; it
+  stayed until Windows gave up, and over Sofa until the mouse moved. Checked by reading, not
+  reproduced in a run: M32 is on the manual list.
+- Lists go round: Left or Right past either end of the quick menu or a Home row goes to the
+  other end, on a fresh press only (`wrap_step`, `App::repeat`, `Input::repeated`); a held
+  direction stops at the end. QA E4, unit test `lists_wrap_on_a_fresh_press_only`.
+- Unit tests and clippy on both targets: all PASS, no warnings.
+- Automated UI run on the 2.4.1 build: 85 of 85 PASS (new: E4), X1 included. Home: 69.4 MB
+  working set, 87.2 MB private, 17 threads; 18.4 MB after giving memory back.
+- Manual, on real hardware: not walked for this release (M32 and M33 new).
 
 ### 2.4.0 (2026-12-01)
 

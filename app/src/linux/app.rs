@@ -271,7 +271,9 @@ impl Runner {
                 if a == Action::Back && k.key == Key::Named(NamedKey::Escape) {
                     app.escape(t);
                 } else {
+                    app.repeat = k.repeat;
                     app.action(a, t);
+                    app.repeat = false;
                 }
             }
             log_state(app);
@@ -470,7 +472,9 @@ impl Runner {
                 home = true;
             } else if focused {
                 platform::user_active();
+                app.repeat = app.input.repeated.contains(&a);
                 app.action(a, t);
+                app.repeat = false;
                 log_state(app);
             } else if remote {
                 app.remote_action(a);

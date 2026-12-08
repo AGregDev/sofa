@@ -328,7 +328,9 @@ fn handle(hwnd: HWND, msg: u32, w: usize, l: isize) -> Option<LRESULT> {
                         if a == Action::Back && vk == VK_ESCAPE {
                             app.escape(t);
                         } else {
+                            app.repeat = repeat;
                             app.action(a, t);
+                            app.repeat = false;
                         }
                     }
                     log_state(app);
@@ -727,6 +729,22 @@ fn main() -> Result<()> {
         }
 
         let mut msg = MSG::default();
+        // Windows shows its "starting" pointer (arrow and spinner) from the launch until the
+        // program's first GetMessage. The loop below only peeks, so without this the spinner
+        // stayed until Windows gave up on its own, and over Sofa until the mouse moved. One
+        // GetMessage on a message of our own ends it; nothing waits, as the message is there.
+        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
+        match GetMessageW(&mut msg, None, 0, 0).0 {
+            // WM_QUIT: hand it back to the loop.
+            0 => PostQuitMessage(msg.wParam.0 as i32),
+            -1 => {}
+            _ => {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        // The pointer over Sofa is hidden; set it now rather than on the next mouse move.
+        SetCursor(None);
         'run: loop {
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 if msg.message == WM_QUIT {
@@ -784,7 +802,9 @@ fn main() -> Result<()> {
                         if !app.qa {
                             platform::user_active();
                         }
+                        app.repeat = app.input.repeated.contains(&a);
                         app.action(a, t);
+                        app.repeat = false;
                         log_state(app);
                     } else if remote {
                         app.remote_action(a);

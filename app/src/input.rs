@@ -126,6 +126,8 @@ pub struct Input {
     pub kind: PadKind,
     held: [bool; 14],
     next_repeat: [f64; 14],
+    /// The directions the last `poll` gave as repeats of a held button, not fresh presses.
+    pub repeated: Vec<Action>,
     held_since: [f64; 14],
     pad_active_at: f64,
     last_key_at: std::collections::HashMap<Action, f64>,
@@ -176,6 +178,7 @@ impl Input {
             kind: PadKind::PlayStation,
             held: [false; 14],
             next_repeat: [0.0; 14],
+            repeated: Vec::new(),
             held_since: [0.0; 14],
             pad_active_at: -1e9,
             last_key_at: Default::default(),
@@ -303,6 +306,7 @@ impl Input {
             kind: PadKind::PlayStation,
             held: [false; 14],
             next_repeat: [0.0; 14],
+            repeated: Vec::new(),
             held_since: [0.0; 14],
             pad_active_at: -1e9,
             last_key_at: Default::default(),
@@ -391,6 +395,7 @@ impl Input {
 
     /// Polls the pads and returns the actions to run, in order.
     pub fn poll(&mut self, now: f64, focused: bool) -> Vec<Action> {
+        self.repeated.clear();
         let ds = *self.ds.lock().unwrap_or_else(|e| e.into_inner());
         let hid = (ds.1.connected && now - ds.0.at < 1000.0).then_some(ds.0);
         let x = self.xinput(now);
@@ -447,6 +452,7 @@ impl Input {
             } else if down && action.is_dir() && now >= self.next_repeat[i] {
                 // Repeat speeds up the longer a direction is held.
                 self.next_repeat[i] = now + if now - self.held_since[i] > 1200.0 { 60.0 } else { 110.0 };
+                self.repeated.push(*action);
                 out.push(*action);
             }
             self.held[i] = down;

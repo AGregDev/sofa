@@ -174,6 +174,12 @@ c 'E1 Esc on Home opens the quick menu' '[ "${S[layer]:-}" = quick:music ]' "${S
 key Right 7
 state
 c 'E2 Power is reachable with the arrows' '[ "${S[layer]:-}" = quick:power ]' "${S[layer]:-}"
+key Right
+state
+A="${S[layer]:-}"
+key Left
+state
+c 'E4 The quick menu goes round at its ends' '[ "$A" = quick:music ] && [ "${S[layer]:-}" = quick:power ]' "$A, ${S[layer]:-}"
 key Esc
 state
 c 'E3 Esc in the quick menu closes it' '[ "${S[layer]:-}" = none ] && [ "${S[focus]:-}" = 0,0 ]' "${S[layer]:-} ${S[focus]:-}"

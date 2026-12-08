@@ -3,11 +3,11 @@
 Where Sofa stands, for the next session. Read [MAP.md](MAP.md) first, then the ADRs it
 points to, then `../../CLAUDE.md`.
 
-## State (2026-12-01, 2.4.0 released)
+## State (2026-12-08, 2.4.1 released)
 
-- Sofa 2.4.0 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
-  from `main` as v2.4.0 with `Sofa-Setup-2.4.0.exe` and `Sofa-Setup-2.4.0-x86_64.AppImage`. It
-  passes the automated QA run (84 checks), `cargo test --workspace` and
+- Sofa 2.4.1 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
+  from `main` as v2.4.1 with `Sofa-Setup-2.4.1.exe` and `Sofa-Setup-2.4.1-x86_64.AppImage`. It
+  passes the automated QA run (85 checks), `cargo test --workspace` and
   `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
 - Sofa is a finished product from 2.3.0 on: a new release no longer deprecates the ones before
@@ -17,6 +17,19 @@ points to, then `../../CLAUDE.md`.
 - It installs itself (`Sofa-Setup-<version>.exe`), replaces Sofa 1.x keeping
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
+
+## New in 2.4.1
+
+- **No spinning pointer after start.** Windows shows its "starting" pointer from a launch until
+  the program's first GetMessage; Sofa's loop only peeks (`PeekMessageW`,
+  `MsgWaitForMultipleObjects`), so it stayed up, and over Sofa until the mouse moved. `main`
+  now posts itself a WM_NULL and takes it with one GetMessage after showing the window (a
+  WM_QUIT taken there is posted again), then hides the pointer. M32.
+- **Lists go round.** Left or Right past either end of the quick menu or a Home row goes to
+  the other end (`wrap_step` in `ui.rs`), so Power is one Left away when the menu opens. Only
+  on a fresh press: `App::repeat` is set around `action` from the key's repeat flag or
+  `Input::repeated` (the pad's repeats of a held button, from `poll`), so holding a direction
+  stops at the end. The grid view still stops at its edges. QA E4, M33.
 
 ## New in 2.4.0
 
