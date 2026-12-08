@@ -209,6 +209,11 @@ Key Esc
 Check 'E1 Esc on Home opens the quick menu' ((State).layer -eq 'quick:music') (State).layer
 Key Right 7
 Check 'E2 Power is reachable with the arrows' ((State).layer -eq 'quick:power') (State).layer
+Key Right
+$a = (State).layer
+Key Left
+$b = (State).layer
+Check 'E4 The quick menu goes round at its ends' ($a -eq 'quick:music' -and $b -eq 'quick:power') "$a, $b"
 Key Esc
 $s = State
 Check 'E3 Esc in the quick menu closes it' ($s.layer -eq 'none' -and $s.focus -eq '0,0') "$($s.layer) $($s.focus)"

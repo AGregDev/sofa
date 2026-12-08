@@ -656,6 +656,9 @@ pub struct App {
     pub boot_at: f64,
     pub last_home: f64,
     pub draw_errors: u32,
+    /// The action being handled repeats a held direction: lists wrap around only on a fresh
+    /// press, so holding a direction stops at the end.
+    pub repeat: bool,
     minute: u16,
     pub(crate) version: &'static str,
     pub(crate) icon_png: PathBuf,
@@ -848,6 +851,7 @@ impl App {
             boot_at: now,
             last_home: -1e9,
             draw_errors: 0,
+            repeat: false,
             minute: 99,
             version: env!("CARGO_PKG_VERSION"),
             icon_png,
@@ -1259,8 +1263,12 @@ impl App {
             self.focus = (0, next);
         } else {
             match a {
-                Action::Left if col > 0 => self.focus.1 -= 1,
-                Action::Right if col + 1 < self.rows[row].tiles.len() => self.focus.1 += 1,
+                // Along a row, a fresh press past either end goes round to the other end.
+                Action::Left | Action::Right => {
+                    if let Some(j) = wrap_step(col, self.rows[row].tiles.len(), a == Action::Right, !self.repeat) {
+                        self.focus.1 = j;
+                    }
+                }
                 Action::Up | Action::Down => {
                     let target = if a == Action::Up { row.checked_sub(1) } else { (row + 1 < self.rows.len()).then_some(row + 1) };
                     if let Some(t) = target {
@@ -3267,11 +3275,14 @@ impl App {
 
     fn quick_action(&mut self, a: Action, now: f64) {
         let ctls = self.quick_ctls();
+        let wrap = !self.repeat;
         let Some(Layer::Quick { focus, .. }) = self.layers.last_mut() else { return };
         let i = ctls.iter().position(|c| c == focus).unwrap_or(0);
         match a {
             Action::Left | Action::Right => {
-                let j = if a == Action::Left { i.checked_sub(1) } else { Some(i + 1).filter(|&j| j < ctls.len()) };
+                // A fresh press past either end goes round to the other (Power is one Left
+                // away from the first control); a held direction stops at the end.
+                let j = wrap_step(i, ctls.len(), a == Action::Right, wrap);
                 match j {
                     Some(j) => {
                         *focus = ctls[j];
@@ -3918,9 +3929,33 @@ fn post(hwnd: isize, msg: u32, w: usize) {
     crate::post(hwnd, msg, w);
 }
 
+/// The next index along a list of `n` going forward or back from `i`; past either end, the
+/// other end when `wrap`, otherwise none. A list of one goes nowhere.
+fn wrap_step(i: usize, n: usize, forward: bool, wrap: bool) -> Option<usize> {
+    match (forward, i) {
+        _ if n < 2 => None,
+        (true, i) if i + 1 < n => Some(i + 1),
+        (false, i) if i > 0 => Some(i - 1),
+        (true, _) => wrap.then_some(0),
+        (false, _) => wrap.then_some(n - 1),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_wrap_on_a_fresh_press_only() {
+        assert_eq!(wrap_step(0, 8, false, true), Some(7));
+        assert_eq!(wrap_step(7, 8, true, true), Some(0));
+        assert_eq!(wrap_step(3, 8, true, true), Some(4));
+        assert_eq!(wrap_step(3, 8, false, false), Some(2));
+        assert_eq!(wrap_step(0, 8, false, false), None);
+        assert_eq!(wrap_step(7, 8, true, false), None);
+        assert_eq!(wrap_step(0, 1, true, true), None);
+        assert_eq!(wrap_step(0, 0, false, true), None);
+    }
 
     /// WCAG 2's contrast ratio between two opaque colours.
     fn contrast(a: Color, b: Color) -> f32 {
