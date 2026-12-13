@@ -343,6 +343,36 @@ pub fn running_except(name: &str, except: u32) -> bool {
     }
 }
 
+/// Stops every thread of a process (`on`), or lets them run again.
+pub fn suspend(pid: u32, on: bool) {
+    use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SUSPEND_RESUME};
+    let name = if on { s!("NtSuspendProcess") } else { s!("NtResumeProcess") };
+    // SAFETY: both ntdll functions take a process handle and return a status; the handle is
+    // closed after the call.
+    unsafe {
+        let Ok(ntdll) = GetModuleHandleW(w!("ntdll.dll")) else { return };
+        let Some(f) = GetProcAddress(ntdll, name) else { return };
+        let f: unsafe extern "system" fn(HANDLE) -> i32 = std::mem::transmute(f);
+        if let Ok(p) = OpenProcess(PROCESS_SUSPEND_RESUME, false, pid) {
+            f(p);
+            let _ = CloseHandle(p);
+        }
+    }
+}
+
+/// Ends a process that stayed behind after its window closed.
+pub fn end_process(pid: u32) {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess};
+    // SAFETY: a terminate handle, closed after use.
+    unsafe {
+        if let Ok(p) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+            let _ = TerminateProcess(p, 1);
+            let _ = CloseHandle(p);
+        }
+    }
+}
+
 pub fn steam_running() -> bool {
     process_running("steam.exe")
 }
@@ -477,5 +507,34 @@ mod tests {
         hold_synthetic_input(Hold::Off);
         std::thread::sleep(Duration::from_millis(300));
         assert!(passed, "a key Sofa does not read was held back");
+    }
+}
+
+#[cfg(test)]
+mod suspend_tests {
+    /// Starts a program of its own that writes without stop, holds it and lets it go.
+    /// `cargo test --bin sofa -- --ignored suspend`
+    #[test]
+    #[ignore = "starts a PowerShell process"]
+    fn suspend_holds_a_process_and_lets_it_go() {
+        let out = std::env::temp_dir().join(format!("sofa-suspend-{}.txt", std::process::id()));
+        let script = format!("while ($true) {{ Add-Content -LiteralPath '{}' x; Start-Sleep -Milliseconds 50 }}", out.display());
+        let mut child = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).spawn().expect("powershell");
+        let size = || std::fs::metadata(&out).map_or(0, |m| m.len());
+        let wait = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
+        wait(3000);
+        super::suspend(child.id(), true);
+        wait(300);
+        let held = size();
+        wait(700);
+        let still = size();
+        super::suspend(child.id(), false);
+        wait(700);
+        let after = size();
+        super::end_process(child.id());
+        let _ = child.wait();
+        let _ = std::fs::remove_file(&out);
+        assert!(held > 0 && still == held, "wrote while held: {held} then {still}");
+        assert!(after > still, "did not go on: {after}");
     }
 }

@@ -49,6 +49,12 @@ pub struct Item {
     /// The program that runs for this item (`norm_path`): a Start menu shortcut's target, a
     /// RecompLauncher game's own program. Its windows are this item's.
     pub exe: Option<String>,
+    /// `exe` is the program the person named for this tile (`overrides.<id>.program`): its
+    /// running windows get cards whenever Sofa comes forward, and closing one ends it.
+    pub program: bool,
+    /// `overrides.<id>.pause`: the program stands still while Sofa is in front, so it cannot
+    /// read the controller behind it.
+    pub pause: bool,
     pub project: Option<String>,
     pub confirm: bool,
     pub favorite: bool,
@@ -213,6 +219,8 @@ fn scan_steam(root: &Path) -> Vec<Item> {
                 install_path: install,
                 icon_from: None,
                 exe: None,
+                program: false,
+                pause: false,
                 project: None,
                 confirm: false,
                 favorite: false,
@@ -290,6 +298,8 @@ fn scan_recomp(cache: &Path) -> Vec<Item> {
             // The game runs as its own program, not as the launcher.
             exe: game_exe.as_ref().map(|e| norm_path(&e.to_string_lossy())),
             icon_from: game_exe,
+            program: false,
+            pause: false,
             project,
             confirm: false,
             favorite: false,
@@ -492,6 +502,8 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             install_path: None,
             icon_from: None,
             exe,
+            program: false,
+            pause: false,
             project: None,
             confirm: false,
             favorite: false,
@@ -518,6 +530,8 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             install_path: None,
             icon_from,
             exe: None,
+            program: false,
+            pause: false,
             project: None,
             confirm: false,
             favorite: false,
@@ -538,6 +552,8 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             install_path: None,
             icon_from: None,
             exe: None,
+            program: false,
+            pause: false,
             project: None,
             confirm,
             favorite: false,
@@ -563,6 +579,12 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
                 it.category = "hidden".into();
             }
             it.favorite = ov.get("favorite").and_then(Value::as_bool) == Some(true);
+            // The program a script or launcher ends up running (the shortcut names only the script).
+            if let Some(p) = ov.get("program").and_then(Value::as_str) {
+                it.exe = Some(norm_path(p));
+                it.program = true;
+                it.pause = ov.get("pause").and_then(Value::as_bool) == Some(true);
+            }
             if let Some(c) = ov.get("cover").and_then(Value::as_str) {
                 it.art.capsule = Some(PathBuf::from(c));
                 it.art.custom = true;
@@ -664,6 +686,8 @@ mod tests {
             install_path: None,
             icon_from: None,
             exe: None,
+            program: false,
+            pause: false,
             project: None,
             confirm: false,
             favorite: false,

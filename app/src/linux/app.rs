@@ -779,6 +779,7 @@ pub fn main() -> std::process::ExitCode {
     let mut runner = Runner { args: args.clone(), data, qa, window: None, overlay: None, app: None, id: 0, focused: false, mods: ModifiersState::default(), next_frame: 0.0, relaunch: false };
     let _ = el.run_app(&mut runner);
     if let Some(app) = runner.app.as_mut() {
+        app.unpause();
         app.save();
     }
     if runner.relaunch

@@ -513,7 +513,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         WM_SYSCOMMAND if (wparam.0 & 0xfff0) as u32 == SC_KEYMENU => return LRESULT(0),
         WM_QUERYENDSESSION => return LRESULT(1),
         WM_ENDSESSION => {
-            with_app(|app| app.save());
+            with_app(|app| {
+                app.unpause();
+                app.save();
+            });
             perf::watch_frames(false);
             return LRESULT(0);
         }
@@ -857,6 +860,7 @@ fn main() -> Result<()> {
         // there raised exception 0x87A on every exit.
         let app = APP.with(|a| a.borrow_mut().take());
         if let Some(mut app) = app {
+            app.unpause();
             app.save();
             // The frame rate's ETW session outlives Sofa unless it is stopped.
             perf::watch_frames(false);

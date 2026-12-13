@@ -667,6 +667,10 @@ pub struct App {
     unfocused_at: Option<f64>,
     trimmed: bool,
     prune_at: Option<f64>,
+    /// Processes Sofa holds still while it is in front (tiles with `pause`).
+    paused: Vec<u32>,
+    /// A named program's window was asked to close: (window, process, when).
+    ending: Vec<(isize, u32, f64)>,
     pads: (bool, bool, bool),
     pending_rescan: bool,
     scanned_at: f64,
@@ -860,12 +864,15 @@ impl App {
             unfocused_at: None,
             trimmed: false,
             prune_at: None,
+            paused: Vec::new(),
+            ending: Vec::new(),
             pads: (false, false, false),
             pending_rescan: false,
             scanned_at: now,
         };
         app.apply_settings();
         app.rescan();
+        app.recover_paused();
         if !app.store.top_flag("setupDone") {
             app.welcome(now);
         }
@@ -877,6 +884,11 @@ impl App {
     pub fn startup(&mut self, now: f64) {
         self.scan_in_background(now);
         self.social_refresh(now, 0.0);
+        // Sofa counts as in front from the start, so no focus change brings these in.
+        self.adopt_programs();
+        if self.focused {
+            self.pause_programs();
+        }
         if !self.qa {
             // The mute LED shows the microphone from the start.
             self.audio.mic = audio::mic_muted();
@@ -1364,7 +1376,97 @@ impl App {
             self.add_running(w, false);
         }
         sound::play(Sound::Open);
+        self.adopt_programs();
         self.go_home(now);
+        if self.focused {
+            self.pause_programs();
+        }
+    }
+
+    /// The open windows of tiles that name their program.
+    fn program_windows(&self) -> Vec<isize> {
+        if self.qa || !self.items.iter().any(|it| it.program) {
+            return Vec::new();
+        }
+        let named = |h: &isize| {
+            let exe = library::norm_path(&shell::exe_of(shell::pid(*h)));
+            self.items.iter().any(|it| it.program && it.exe.as_deref() == Some(exe.as_str()))
+        };
+        shell::top_windows().into_iter().filter(|&h| h != self.shell.sofa).filter(named).collect()
+    }
+
+    /// Gives those a Running card, however Sofa was reached.
+    fn adopt_programs(&mut self) {
+        let mut added = false;
+        let found = self.program_windows();
+        crate::log(&format!("programs: {} named tiles, windows {found:x?}", self.items.iter().filter(|it| it.program).count()));
+        for h in found {
+            if self.run_of(h).is_none() {
+                added |= self.add_running(shell::window(h), true);
+            }
+        }
+        if added && !self.layers_hold_items() {
+            self.rebuild(true);
+        }
+    }
+
+    /// Holds every copy of the programs whose tile asks for it.
+    fn pause_programs(&mut self) {
+        for h in self.program_windows() {
+            let pid = shell::pid(h);
+            let exe = library::norm_path(&shell::exe_of(pid));
+            let wanted = self.items.iter().any(|it| it.pause && it.exe.as_deref() == Some(exe.as_str()));
+            if pid != 0 && wanted && !self.paused.contains(&pid) {
+                crate::log(&format!("pause {pid}"));
+                platform::suspend(pid, true);
+                self.paused.push(pid);
+            }
+        }
+    }
+
+    /// Lets one held program go; the others stay held.
+    fn unpause_one(&mut self, pid: u32) {
+        if let Some(n) = self.paused.iter().position(|&p| p == pid) {
+            self.paused.swap_remove(n);
+            platform::suspend(pid, false);
+        }
+    }
+
+    pub fn unpause(&mut self) {
+        for pid in self.paused.drain(..) {
+            platform::suspend(pid, false);
+        }
+    }
+
+    /// A Sofa that ended without letting a program go (a crash) left it standing still.
+    fn recover_paused(&mut self) {
+        for h in self.program_windows() {
+            platform::suspend(shell::pid(h), false);
+        }
+    }
+
+    /// Asks a Running window to close. A named program that loses its window but stays (a game
+    /// still playing its sound) is ended a little later.
+    fn close_run(&mut self, h: isize, now: f64) {
+        self.unpause_one(shell::pid(h));
+        if self.run_of(h).and_then(|r| r.item).is_some_and(|i| self.items[i].program) {
+            self.ending.push((h, shell::pid(h), now));
+        }
+        shell::close(h, self.shell.sofa);
+    }
+
+    fn end_tick(&mut self, now: f64) {
+        self.ending.retain(|&(h, pid, at)| {
+            if now - at < 5000.0 {
+                true
+            } else if !shell::alive(h) {
+                platform::end_process(pid);
+                false
+            } else {
+                // Its window is still up (asking to save): leave it be after half a minute.
+                now - at <= 30_000.0
+            }
+        });
     }
 
     /// QA only: a Running card for `w` that stands in for the game on the first Home tile.
@@ -1404,7 +1506,9 @@ impl App {
         }
         // The same window keeps the time it was first seen running.
         let since = self.running.iter().find(|r| r.win.hwnd == w.hwnd).and_then(|r| r.since).or_else(|| shell::started(w.hwnd));
-        self.running.retain(|r| r.win.hwnd != w.hwnd && (item.is_none() || r.item != item));
+        // A named program gets a card for every copy open, so each can be seen and closed.
+        let each = item.is_some_and(|i| self.items[i].program);
+        self.running.retain(|r| r.win.hwnd != w.hwnd && (item.is_none() || each || r.item != item));
         let icon = (item.is_none() && !w.exe.is_empty()).then(|| library::icon_cache(&self.cache, std::path::Path::new(&w.exe)));
         #[cfg(target_os = "linux")]
         let icon = icon.map(|png| crate::linux::wm::running_icon(&w, png, self.qa));
@@ -1471,6 +1575,8 @@ impl App {
         self.resumed = Some(h);
         crate::log(&format!("resume {h:#x} after {:.0} ms", now - at));
         if !self.qa && self.run_of(h).is_some() {
+            // Only the one chosen goes on; other copies stay held until Sofa leaves the screen.
+            self.unpause_one(shell::pid(h));
             self.shell.hand_off();
             platform::focus_id(h);
         }
@@ -1479,7 +1585,7 @@ impl App {
 
     /// A window waits for its press to end (the loop keeps waking to check).
     pub fn resume_waiting(&self) -> bool {
-        self.resume_wait.is_some()
+        self.resume_wait.is_some() || !self.ending.is_empty()
     }
 
     fn open_item(&mut self, i: usize, now: f64) {
@@ -1500,6 +1606,9 @@ impl App {
                 self.rebuild(true);
             }
             return self.resume(h, now);
+        }
+        if it.program {
+            crate::log(&format!("start {}: no window of its program found ({:x?})", it.id, self.program_windows()));
         }
         // One game at a time, unless the person wants both.
         let other = self.running.iter().find(|r| r.item.is_some_and(|j| self.items[j].category == "games")).map(|r| r.win.hwnd);
@@ -2205,9 +2314,10 @@ impl App {
                 self.layers.pop();
                 if !self.qa {
                     if matches!(act, Act::KillRun(_)) {
+                        self.unpause_one(shell::pid(h));
                         shell::kill(h);
                     } else {
-                        shell::close(h, self.shell.sofa);
+                        self.close_run(h, now);
                     }
                 }
                 // The card goes once the window is gone (a game may ask to save first).
@@ -2216,7 +2326,7 @@ impl App {
             Act::SwitchClose(h, i) => {
                 self.layers.pop();
                 if !self.qa {
-                    shell::close(h, self.shell.sofa);
+                    self.close_run(h, now);
                 }
                 self.running.retain(|r| r.win.hwnd != h);
                 self.rebuild(true);
@@ -2313,7 +2423,10 @@ impl App {
                 self.manual_rescan(now);
             }
             Act::Desktop => self.desktop(),
-            Act::Quit => quit(),
+            Act::Quit => {
+                self.unpause();
+                quit();
+            }
             Act::Power(what) => {
                 self.layers.pop();
                 if !self.qa {
@@ -2420,6 +2533,7 @@ impl App {
             return;
         }
         self.focused = focused;
+        crate::log(&format!("focus {focused}"));
         self.shell.on_focus(focused && !self.qa, now);
         if focused {
             self.unfocused_at = None;
@@ -2436,6 +2550,8 @@ impl App {
             {
                 self.rebuild(true);
             }
+            self.adopt_programs();
+            self.pause_programs();
             if let Some(Layer::Launch { at, .. }) = self.layers.last()
                 && now - at > 300.0
             {
@@ -2446,6 +2562,7 @@ impl App {
                 self.scan_in_background(now);
             }
         } else {
+            self.unpause();
             self.unfocused_at = Some(now);
             // Something else took the screen first: nothing comes forward over it, and the keys
             // that were down come up in that window.
@@ -2575,6 +2692,7 @@ impl App {
         }
         self.watch_pads(now);
         self.resume_tick(now);
+        self.end_tick(now);
         self.sleep_tick(now);
         self.lights_tick(now);
         let m = self.motion() > 0.0;
