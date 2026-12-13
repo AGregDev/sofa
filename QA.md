@@ -182,6 +182,7 @@ New in 2.4:
 | M31 | Each theme on the TV from the couch: text readable, the focused tile clear, Paper usable in a bright room, OLED black where the TV is black; switching draws at once |
 | M32 | Another program in front, Sofa closed: start Sofa from the Start menu and keep the mouse still. No spinning "starting" pointer stays over Sofa |
 | M33 | DualSense: Left on the quick menu's first control goes to Power, Right on Power to the first; on a Home row the same between its first and last tile; holding a direction stops at the end |
+| M34 | A tile with `program` and `pause` in `sofa.json`: open its program, press PS. The program stands still and silent, moving in Sofa does nothing in it, its card carries the tile's name; Resume continues it, Close ends it with no process left. Two copies open: two cards, both held |
 
 ## 6. Linux
 
@@ -259,6 +260,17 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 
 ## Results
 
+### 2.4.2 (2026-12-13)
+
+- A tile can name the program its script ends up starting (`program`), and hold it while Sofa is
+  in front (`pause`).
+- Unit tests and clippy on both targets: all PASS, no warnings. Opt-in
+  `suspend_holds_a_process_and_lets_it_go` PASS.
+- Automated UI run on the 2.4.2 build: 85 of 85 PASS, X1 included.
+- Manual, on real hardware (M34, one game started from a script): pause, silence and resume PASS,
+  four times in a row; two copies both held, with a card each. The other manual checks were not
+  walked.
+
 ### 2.4.1 (2026-12-08)
 
 - Starting Sofa no longer leaves Windows' "starting" pointer (arrow and spinner) up. The loop
@@ -272,6 +284,11 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 - Automated UI run on the 2.4.1 build: 85 of 85 PASS (new: E4), X1 included. Home: 69.4 MB
   working set, 87.2 MB private, 17 threads; 18.4 MB after giving memory back.
 - Manual, on real hardware: not walked for this release (M32 and M33 new).
+- Build, install: B1 to B3 PASS. `dist\Sofa-Setup-2.4.1.exe` (2.2 MB, version resource 2.4.1)
+  replaced the installed 2.4.0: Installed apps shows 2.4.1, the installed file is the setup's,
+  the Start menu shortcut and the start-with-Windows entry point at it, and Sofa 2.4.1 started
+  from it. B4 not rerun.
+- Linux, in the workflow on the PR: QA, clippy and tests PASS (AppImage job 6m25s).
 
 ### 2.4.0 (2026-12-01)
 

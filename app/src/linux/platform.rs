@@ -281,3 +281,23 @@ pub fn sleep() {
 pub fn restart(shutdown: bool) {
     systemctl(if shutdown { "poweroff" } else { "reboot" });
 }
+
+/// Stops a process (`on`), or lets it run again.
+pub fn suspend(pid: u32, on: bool) {
+    signal(pid, if on { libc::SIGSTOP } else { libc::SIGCONT });
+}
+
+/// Ends a process that stayed behind after its window closed.
+pub fn end_process(pid: u32) {
+    signal(pid, libc::SIGKILL);
+}
+
+fn signal(pid: u32, sig: i32) {
+    // 0 and negative numbers would signal whole groups.
+    if let Ok(pid) = i32::try_from(pid)
+        && pid > 1
+    {
+        // SAFETY: sending a signal; a process that is gone is an ignored error.
+        unsafe { libc::kill(pid, sig) };
+    }
+}

@@ -124,6 +124,10 @@ to start a game or switch apps.
   display, sound and Bluetooth settings.
 - Installs itself (one file, per user, no admin), replaces Sofa 1.x keeping its
   settings, and uninstalls from Windows' Installed apps.
+- A tile that starts a script can name the program that ends up running (`overrides.<id>.program`
+  in `sofa.json`, no screen for it yet): its window gets a card however you come back, and closing
+  the card ends a program that stays behind. With `pause` it stands still while Sofa is in front, so
+  it cannot read the controller (not for online games, which would disconnect).
 
 ## Not yet in 2.x (were in 1.x)
 
