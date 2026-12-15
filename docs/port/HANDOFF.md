@@ -7,7 +7,7 @@ points to, then `../../CLAUDE.md`.
 
 - Sofa 2.4.2 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
   from `main` as v2.4.2 with `Sofa-Setup-2.4.2.exe` and `Sofa-Setup-2.4.2-x86_64.AppImage`.
-  2.4.3 (a new icon) is on `release/2.4.3`, not yet released. It
+  2.4.3 (a new icon, a Desktop button for the mouse) is on `release/2.4.3`, not yet released. It
   passes the automated QA run (85 checks), `cargo test --workspace` and
   `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
@@ -26,6 +26,13 @@ points to, then `../../CLAUDE.md`.
   every size in `icon.ico` from the same shapes; run it again after changing them. The cached
   `sofa-icon.png` is rewritten on start because its size changed. The start-up screen shows the
   mark above the name.
+- **A Desktop button for a mouse and keyboard** at the top right of Home (no layer open). The
+  pointer was always hidden; now it shows once the mouse moves (`App::pointer`, the first
+  report after the window appears is not a move), and any action puts it away again. The
+  button shows with the pointer, or while no controller is connected; a left click calls
+  `App::desktop`. On Windows `WM_MOUSEMOVE` and `WM_LBUTTONUP` go through `handle`, and
+  `WM_SETCURSOR` shows the arrow or nothing; on Linux winit's `CursorMoved` and `MouseInput`,
+  and `set_cursor_visible`. The mouse presses nothing else. QA H5 (the state line's `desk`).
 
 ## New in 2.4.2
 

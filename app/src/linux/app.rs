@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
-use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::platform::x11::{EventLoopBuilderExtX11, WindowAttributesExtX11, WindowType};
@@ -111,6 +111,8 @@ struct Runner {
     id: isize,
     focused: bool,
     mods: ModifiersState,
+    /// The pointer shows over Sofa (the mouse moved since the last press), as last set.
+    pointer: bool,
     /// When the next frame may be drawn (60 a second while something moves).
     next_frame: f64,
     relaunch: bool,
@@ -383,6 +385,14 @@ impl Runner {
                 }
             }
             "home" => self.home_button(false, t),
+            // The mouse moved to x y (H5: the Desktop button).
+            "mouse" => {
+                let mut xy = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok());
+                if let (Some(app), Some(x), Some(y)) = (self.app.as_mut(), xy.next(), xy.next()) {
+                    app.mouse_moved(x, y);
+                    log_state(app);
+                }
+            }
             "trim" => {
                 if let Some(app) = self.app.as_mut() {
                     app.trim();
@@ -489,6 +499,14 @@ impl Runner {
         let wait = if live || remote { 250.0 } else { 500.0 };
         let wait = if busy { 16.0 } else { wait };
         let errors = app.draw_errors;
+        // The pointer follows the mouse: shown once it moves, put away by a press.
+        let pointer = app.pointer;
+        if pointer != self.pointer {
+            self.pointer = pointer;
+            if let Some(w) = &self.window {
+                w.set_cursor_visible(pointer);
+            }
+        }
         if home {
             self.home_button(false, t);
         }
@@ -559,6 +577,18 @@ impl ApplicationHandler<Msg> for Runner {
                 }
             }
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::CursorMoved { position, .. } => {
+                if let Some(app) = self.app.as_mut() {
+                    app.mouse_moved(position.x as f32, position.y as f32);
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                if let Some(app) = self.app.as_mut()
+                    && let Some((x, y)) = app.mouse
+                {
+                    app.mouse_click(x, y);
+                }
+            }
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, text, state, repeat, .. }, is_synthetic, .. } => {
                 // Keys held while the focus arrived are not presses.
                 if is_synthetic {
@@ -776,7 +806,7 @@ pub fn main() -> std::process::ExitCode {
         qa_pipe(&data, el.create_proxy());
     }
     el.set_control_flow(ControlFlow::Wait);
-    let mut runner = Runner { args: args.clone(), data, qa, window: None, overlay: None, app: None, id: 0, focused: false, mods: ModifiersState::default(), next_frame: 0.0, relaunch: false };
+    let mut runner = Runner { args: args.clone(), data, qa, window: None, overlay: None, app: None, id: 0, focused: false, mods: ModifiersState::default(), pointer: false, next_frame: 0.0, relaunch: false };
     let _ = el.run_app(&mut runner);
     if let Some(app) = runner.app.as_mut() {
         app.unpause();

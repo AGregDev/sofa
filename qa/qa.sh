@@ -166,6 +166,15 @@ shot 03-home-row2
 key Esc
 state
 c 'H4 Back on Home returns to the first tile' '[ "${S[focus]:-}" = 0,0 ] && [ "${S[tab]:-}" = home ] && [ "${S[layer]:-}" = none ]' "${S[tab]:-} ${S[focus]:-} ${S[layer]:-}"
+# The mouse: the first report is where it is, the next a move; the Desktop button shows, and a
+# press (here Right, then Left back) puts it away.
+ctl "mouse 300 300"; pause 100; ctl "mouse 340 320"; pause 400
+state
+MOUSE=${S[desk]:-}
+shot 02b-home-mouse
+key Right; key Left
+state
+c 'H5 The mouse shows the Desktop button; a press puts it away' '[ "$MOUSE" = on ] && [ "${S[desk]:-}" = off ] && [ "${S[focus]:-}" = 0,0 ]' "mouse $MOUSE, after a press ${S[desk]:-}"
 # A keyboard and no controller: Esc on the first tile, with nothing left to go back from, opens
 # the quick menu (Quit and Power), and Esc closes it again.
 key Esc
