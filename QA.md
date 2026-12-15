@@ -266,7 +266,11 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
   top bar and the welcome screen; the start-up screen shows the mark above the name.
 - Unit tests and clippy on both targets: all PASS, no warnings.
 - Automated UI run on the 2.4.3 build: 85 of 85 PASS, X1 included.
-- Not yet: the manual checks on real hardware, the install check (B2, B3) and the Linux run.
+- Build, install: B1 to B3 PASS. `dist\Sofa-Setup-2.4.3.exe` (2.2 MB, version resource 2.4.3)
+  installed over 2.4.2 without admin; the installed file is the setup's, Installed apps shows
+  2.4.3, the Start menu shortcut is there, `%APPDATA%\sofa` kept, and Sofa started from it. No
+  Run key, as "Start Sofa with Windows" is off in these settings.
+- Not yet: the manual checks on real hardware and the Linux run.
 
 ### 2.4.2 (2026-12-13)
 
