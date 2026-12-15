@@ -3,12 +3,11 @@
 Where Sofa stands, for the next session. Read [MAP.md](MAP.md) first, then the ADRs it
 points to, then `../../CLAUDE.md`.
 
-## State (2026-12-15, 2.4.3 prepared)
+## State (2026-12-15, 2.4.3 released)
 
-- Sofa 2.4.2 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
-  from `main` as v2.4.2 with `Sofa-Setup-2.4.2.exe` and `Sofa-Setup-2.4.2-x86_64.AppImage`.
-  2.4.3 (a new icon, a Desktop button for the mouse) is on `release/2.4.3`, not yet released. It
-  passes the automated QA run (85 checks), `cargo test --workspace` and
+- Sofa 2.4.3 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
+  from `main` as v2.4.3 with `Sofa-Setup-2.4.3.exe` and `Sofa-Setup-2.4.3-x86_64.AppImage`. It
+  passes the automated QA run (86 checks), `cargo test --workspace` and
   `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
 - Sofa is a finished product from 2.3.0 on: a new release no longer deprecates the ones before

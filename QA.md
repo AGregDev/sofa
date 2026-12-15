@@ -274,7 +274,8 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
   installed over 2.4.2 without admin; the installed file is the setup's, Installed apps shows
   2.4.3, the Start menu shortcut is there, `%APPDATA%\sofa` kept, and Sofa started from it. No
   Run key, as "Start Sofa with Windows" is off in these settings.
-- Not yet: the manual checks on real hardware and the Linux run.
+- Linux: 86 of 86 PASS on the PR and in the release workflow.
+- Not yet: the manual checks on real hardware.
 
 ### 2.4.2 (2026-12-13)
 
