@@ -3,10 +3,11 @@
 Where Sofa stands, for the next session. Read [MAP.md](MAP.md) first, then the ADRs it
 points to, then `../../CLAUDE.md`.
 
-## State (2026-12-13, 2.4.2 released)
+## State (2026-12-15, 2.4.3 prepared)
 
 - Sofa 2.4.2 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
-  from `main` as v2.4.2 with `Sofa-Setup-2.4.2.exe` and `Sofa-Setup-2.4.2-x86_64.AppImage`. It
+  from `main` as v2.4.2 with `Sofa-Setup-2.4.2.exe` and `Sofa-Setup-2.4.2-x86_64.AppImage`.
+  2.4.3 (a new icon) is on `release/2.4.3`, not yet released. It
   passes the automated QA run (85 checks), `cargo test --workspace` and
   `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
@@ -17,6 +18,14 @@ points to, then `../../CLAUDE.md`.
 - It installs itself (`Sofa-Setup-<version>.exe`), replaces Sofa 1.x keeping
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
+
+## New in 2.4.3
+
+- **A new icon**: a graphite couch on an amber tile, in place of 1.1's filled armchair on
+  graphite (the user's pick of four, 2026-12-15). `assets/make_icon.py` draws `icon.png` and
+  every size in `icon.ico` from the same shapes; run it again after changing them. The cached
+  `sofa-icon.png` is rewritten on start because its size changed. The start-up screen shows the
+  mark above the name.
 
 ## New in 2.4.2
 

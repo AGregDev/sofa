@@ -260,6 +260,14 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 
 ## Results
 
+### 2.4.3 (2026-12-15)
+
+- A new icon (graphite couch on an amber tile) in the program, the installer, the AppImage, the
+  top bar and the welcome screen; the start-up screen shows the mark above the name.
+- Unit tests and clippy on both targets: all PASS, no warnings.
+- Automated UI run on the 2.4.3 build: 85 of 85 PASS, X1 included.
+- Not yet: the manual checks on real hardware, the install check (B2, B3) and the Linux run.
+
 ### 2.4.2 (2026-12-13)
 
 - A tile can name the program its script ends up starting (`program`), and hold it while Sofa is
