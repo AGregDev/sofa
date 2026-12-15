@@ -7,7 +7,7 @@ points to, then `../../CLAUDE.md`.
 
 - Sofa 2.4.3 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
   from `main` as v2.4.3 with `Sofa-Setup-2.4.3.exe` and `Sofa-Setup-2.4.3-x86_64.AppImage`. It
-  passes the automated QA run (86 checks), `cargo test --workspace` and
+  passes the automated QA run (87 checks), `cargo test --workspace` and
   `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
 - Sofa is a finished product from 2.3.0 on: a new release no longer deprecates the ones before
@@ -17,6 +17,22 @@ points to, then `../../CLAUDE.md`.
 - It installs itself (`Sofa-Setup-<version>.exe`), replaces Sofa 1.x keeping
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
+
+## New in 2.4.4
+
+- **Full mouse support.** `view.rs` records what can be pressed as it draws
+  (`App::hits`, `Hit`: tabs, tiles, options, quick menu controls, keys, results, the Desktop
+  button; only the top layer's, with `Hit::Panel` so a click on its panel is not outside it).
+  `App::mouse_moved` focuses what the pointer is over once the pointer shows (a tile only while
+  it shows whole: `focus_shown` changes the focus without `reveal`, so nothing scrolls under the
+  pointer); `mouse_click` presses it as ✕; `mouse_back` (right click) is Escape; `mouse_wheel`
+  steps per 120. QA check H6.
+- **Desktop** calls `shell::to_desktop`: the shell's window takes the foreground before Sofa
+  minimizes, so no other program (a game client, in the report) gets it. The pointer is hidden
+  only while Sofa is in front.
+- Open: after Sofa is brought forward from Glassbar's dock by its bottom-edge hover, the pointer
+  stops until a key is pressed (2026-12-15). Not from Sofa's input hooks (it happens with them
+  removed) and not after Glassbar's launcher; being looked into in Glassbar.
 
 ## New in 2.4.3
 

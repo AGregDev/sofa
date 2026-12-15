@@ -67,6 +67,7 @@ impl App {
         self.dirty = false;
         self.gfx.begin(now);
         self.gfx.clear(theme().bg);
+        self.hits.clear();
         // The first-run screen covers Home completely once it has faded in.
         let covered = self.layers.iter().any(|l| matches!(l, Layer::Welcome { at, .. } if now - at > 700.0));
         if !covered {
@@ -235,7 +236,9 @@ impl App {
         let dur = 360.0 * self.motion();
         for (i, (k, l)) in tabs.iter().enumerate() {
             let on = *k == self.tab;
-            self.gfx.text(l, x, cy - size * 0.65, widths[i] + 4.0, size, 500, if on { theme().t1 } else { theme().t2 }, Align::Left, 0, 0.0);
+            let over = self.pointer && self.hover == Some(Hit::Tab(i));
+            self.gfx.text(l, x, cy - size * 0.65, widths[i] + 4.0, size, 500, if on || over { theme().t1 } else { theme().t2 }, Align::Left, 0, 0.0);
+            self.hits.push((Rect::new(x - gap / 2.0, cy - 1.5 * r, widths[i] + gap, 3.0 * r), Hit::Tab(i)));
             if on {
                 if self.tab_line.1.to == 0.0 {
                     self.tab_line = (Tween::at(x), Tween::at(widths[i]));
@@ -262,7 +265,6 @@ impl App {
         };
         let status = 1.0 - hud;
         // At the right end, for a mouse: the Desktop button (gone once a controller is pressed).
-        self.desk_button = None;
         let mut right = w - pad;
         if self.desk_button_shown() {
             let label = "Desktop";
@@ -275,7 +277,7 @@ impl App {
                 self.gfx.icon(n, svg, Rect::new(b.x + 0.875 * r, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().t1, false, 1.5);
             }
             self.gfx.text(label, b.x + 2.75 * r, cy - 0.73 * r, tw + 4.0, 1.125 * r, 500, theme().t1, Align::Left, 0, 0.0);
-            self.desk_button = Some(b);
+            self.hits.push((b, Hit::Desk));
             right = b.x - 2.0 * r;
         }
         if status > 0.0 {
@@ -651,6 +653,8 @@ impl App {
                 if rect.right() < -tw || rect.x > w + tw || rect.bottom() < top - th || rect.y > top + area.h + th {
                     continue;
                 }
+                let whole = rect.x >= 0.0 && rect.right() <= w && rect.y >= top && rect.bottom() <= top + area.h;
+                self.hits.push((rect, Hit::Tile(ri, ci, whole)));
                 let tile = self.rows[ri].tiles[ci].clone();
                 let focused = self.layers.is_empty() && self.focus == (ri, ci);
                 let sk = format!("{key}:{}", self.tile_id(&tile));
@@ -948,6 +952,7 @@ impl App {
         let panel = Rect::new(0.0, h - ph + (1.0 - p) * 3.0 * r, w, ph);
         self.gfx.fill(panel, theme().deep, 0.0);
         self.gfx.fill(Rect::new(0.0, panel.y, w, 1.0), theme().line, 0.0);
+        self.hits.push((panel, Hit::Panel));
         let x0 = 4.0 * r;
         // The time, large, with the date on its baseline.
         let ty = panel.y + 3.0 * r;
@@ -1018,6 +1023,7 @@ impl App {
         let mut x = x0 - off;
         for (i, f) in faces.iter().enumerate() {
             let rect = Rect::new(x, y, widths[i], 10.0 * r);
+            self.hits.push((rect, Hit::Ctl(ctls[i])));
             if ctls[i] == Ctl::Music {
                 self.playing_tile(f, rect, i == fi, p);
             } else {
@@ -1119,6 +1125,7 @@ impl App {
         for (i, o) in opts.iter().enumerate() {
             let oh = self.opt_height(o, width);
             let rect = Rect::new(x, y, width, oh);
+            self.hits.push((rect, Hit::Opt(i)));
             let on = i == focus;
             if on {
                 self.gfx.fill(rect, theme().raised, 10.0);
@@ -1155,12 +1162,15 @@ impl App {
         let (w, h) = (self.gfx.width, self.gfx.height);
         for li in 0..self.layers.len() {
             let layer = self.layers[li].clone();
+            // Only the layer on top takes the mouse.
+            self.hits.clear();
             match layer {
                 Layer::Sheet { title, sub, opts, focus, .. } => {
                     self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().scrim, 0.0);
                     let panel = Rect::new(w - 36.0 * r, 0.0, 36.0 * r, h);
                     self.gfx.fill(panel, theme().deep, 0.0);
                     self.gfx.fill(Rect::new(panel.x, 0.0, 1.0, h), theme().line, 0.0);
+                    self.hits.push((panel, Hit::Panel));
                     let x = panel.x + 2.0 * r;
                     self.gfx.text(&title, x + r, 3.0 * r, panel.w - 6.0 * r, 2.0 * r, 500, theme().t1, Align::Left, 2, -0.02);
                     let th = self.gfx.text_height(&title, 2.0 * r, 500, panel.w - 6.0 * r, 2);
@@ -1184,9 +1194,12 @@ impl App {
                         }
                         shown += hgt;
                     }
-                    self.gfx.clip(Rect::new(panel.x, start - 0.5 * r, panel.w, shown + 0.5 * r));
+                    let list = Rect::new(panel.x, start - 0.5 * r, panel.w, shown + 0.5 * r);
+                    self.gfx.clip(list);
                     self.draw_options(&opts, focus, x, start - off, width);
                     self.gfx.unclip();
+                    // Options scrolled out of the list are not there to press.
+                    self.hits.retain(|(b, hit)| !matches!(hit, Hit::Opt(_)) || (b.y >= list.y - 1.0 && b.bottom() <= list.bottom() + 1.0));
                     let fy = h - 3.0 * r - 1.125 * r;
                     let fx = self.hint(Key::Cross, "Select", x + r, fy, theme().t2);
                     self.hint(self.back_key(), "Back", fx, fy, theme().t2);
@@ -1201,6 +1214,7 @@ impl App {
                     let p = Rect::new((w - pw) / 2.0, (h - ph) / 2.0, pw, ph);
                     self.gfx.fill(p, theme().card, 20.0);
                     self.gfx.stroke(p.inset(0.5), theme().line, 20.0, 1.0);
+                    self.hits.push((p, Hit::Panel));
                     self.gfx.text(&title, p.x + 2.5 * r, p.y + 2.5 * r, tw, 2.0 * r, 500, theme().t1, Align::Left, 2, -0.02);
                     let by = p.y + 2.5 * r + tth + 0.75 * r;
                     self.gfx.text(&body, p.x + 2.5 * r, by, tw, 1.375 * r, 400, theme().t2, Align::Left, 6, 0.0);
@@ -1266,6 +1280,7 @@ impl App {
         let sheet = Rect::new(0.0, h - 33.0 * r, w, 33.0 * r);
         self.gfx.fill(sheet, theme().deep, 0.0);
         self.gfx.fill(Rect::new(0.0, sheet.y, w, 1.0), theme().line, 0.0);
+        self.hits.push((sheet, Hit::Panel));
         let x0 = 4.0 * r;
         let (kw, kh, kg) = (4.5 * r, 3.5 * r, 0.5 * r);
         let kb_w = 10.0 * kw + 9.0 * kg;
@@ -1307,6 +1322,7 @@ impl App {
         for (row, chars) in KB_ROWS.iter().enumerate() {
             for (col, c) in chars.chars().enumerate() {
                 let rect = Rect::new(x0 + col as f32 * (kw + kg), ky + row as f32 * (kh + kg), kw, kh);
+                self.hits.push((rect, Hit::Key(row, col)));
                 let focused = on_keys && kb.key == (row, col);
                 self.gfx.fill(rect, if focused { theme().t1 } else { theme().card }, 0.5 * r);
                 let label = if kb.shift { c.to_ascii_uppercase().to_string() } else { c.to_string() };
@@ -1316,6 +1332,7 @@ impl App {
         let by = ky + 4.0 * (kh + kg);
         for (key, c0, span) in KB_BOTTOM {
             let rect = Rect::new(x0 + c0 as f32 * (kw + kg), by, span as f32 * kw + (span - 1) as f32 * kg, kh);
+            self.hits.push((rect, Hit::Key(4, c0)));
             let focused = on_keys && kb.key.0 == 4 && kb.key.1 >= c0 && kb.key.1 < c0 + span;
             let lit = key == "shift" && kb.shift;
             self.gfx.fill(rect, if focused { theme().t1 } else if lit { theme().raised } else { theme().card }, 0.5 * r);
@@ -1357,6 +1374,7 @@ impl App {
                 for (n, &i) in hits.iter().enumerate() {
                     let (c, row) = (n % KB_RESULT_COLS, n / KB_RESULT_COLS);
                     let rect = Rect::new(rx + c as f32 * (colw + 1.0 * r), ky + row as f32 * (kh + kg), colw, kh);
+                    self.hits.push((rect, Hit::Result(n)));
                     self.search_result(rect, i, kb.result == Some(n));
                 }
             }

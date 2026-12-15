@@ -175,6 +175,17 @@ shot 02b-home-mouse
 key Right; key Left
 state
 c 'H5 The mouse shows the Desktop button; a press puts it away' '[ "$MOUSE" = on ] && [ "${S[desk]:-}" = off ] && [ "${S[focus]:-}" = 0,0 ]' "mouse $MOUSE, after a press ${S[desk]:-}"
+# The mouse over a tile focuses it (at 1600x900 the second tile of the first row is centred at
+# 273,661); a right click goes back, then opens the quick menu; a click outside it closes it.
+ctl "mouse 268 650"; pause 100; ctl "mouse 273 661"; pause 300
+state; HOVER=${S[focus]:-}
+ctl "rclick"; pause 300
+state; BACK=${S[focus]:-}
+ctl "rclick"; pause 300
+state; MENU=${S[layer]:-}
+ctl "click 5 5"; pause 300
+state
+c 'H6 The mouse focuses a tile; right click goes back, a click outside closes the menu' '[ "$HOVER" = 0,1 ] && [ "$BACK" = 0,0 ] && [ "$MENU" = quick:music ] && [ "${S[layer]:-}" = none ]' "hover $HOVER, back $BACK, menu $MENU, after ${S[layer]:-}"
 # A keyboard and no controller: Esc on the first tile, with nothing left to go back from, opens
 # the quick menu (Quit and Power), and Esc closes it again.
 key Esc

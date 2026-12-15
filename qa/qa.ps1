@@ -213,6 +213,21 @@ Shot '02b-home-mouse' 300
 Key Right; Key Left
 $s = State
 Check 'H5 The mouse shows the Desktop button; a press puts it away' ($mouse -eq 'on' -and $s.desk -eq 'off' -and $s.focus -eq '0,0') "mouse $mouse, after a press $($s.desk)"
+# The mouse over a tile focuses it (at 1600x900 the second tile of the first row is centred at
+# 273,661); a right click goes back, then opens the quick menu; a click outside it closes it.
+function Mouse([int]$msg, [int]$x, [int]$y) {
+  [QaWin]::PostMessage($script:h, $msg, [IntPtr]0, [IntPtr]($x + ($y -shl 16))) | Out-Null
+  Start-Sleep -Milliseconds 150
+}
+Mouse 0x0200 268 650; Mouse 0x0200 273 661
+$hover = (State).focus
+Mouse 0x0205 273 661
+$back = (State).focus
+Mouse 0x0205 273 661
+$menu = (State).layer
+Mouse 0x0202 5 5
+$s = State
+Check 'H6 The mouse focuses a tile; right click goes back, a click outside closes the menu' ($hover -eq '0,1' -and $back -eq '0,0' -and $menu -eq 'quick:music' -and $s.layer -eq 'none') "hover $hover, back $back, menu $menu, after $($s.layer)"
 # A keyboard and no controller: Esc on the first tile, with nothing left to go back from, opens
 # the quick menu (Quit and Power), and Esc closes it again.
 Key Esc

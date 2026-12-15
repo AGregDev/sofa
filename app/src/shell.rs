@@ -336,6 +336,28 @@ pub fn foreground() -> isize {
     unsafe { GetForegroundWindow() }.0 as isize
 }
 
+/// Sofa steps aside to the desktop itself. Minimizing alone hands the foreground to the next
+/// window in line, which may be a game or its launcher in the background (League of Legends'
+/// client took it, and with it the mouse, until a key was pressed). The desktop takes the
+/// foreground first, then Sofa minimizes without activating anything.
+#[cfg(windows)]
+pub fn to_desktop(sofa: isize) {
+    // SAFETY: plain calls; the shell's desktop window may be missing (no Explorer).
+    unsafe {
+        let desk = GetShellWindow();
+        if !desk.is_invalid() {
+            let _ = SetForegroundWindow(desk);
+        }
+        let _ = ShowWindow(hwnd(sofa), SW_SHOWMINNOACTIVE);
+    }
+}
+
+/// On Linux the window manager picks what comes forward (Sofa's windows are not games').
+#[cfg(target_os = "linux")]
+pub fn to_desktop(sofa: isize) {
+    minimize(sofa);
+}
+
 #[cfg(windows)]
 pub fn minimize(h: isize) {
     // SAFETY: minimizing another program's window.
