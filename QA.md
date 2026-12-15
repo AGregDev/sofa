@@ -270,6 +270,9 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 - Manual, on real hardware (M34, one game started from a script): pause, silence and resume PASS,
   four times in a row; two copies both held, with a card each. The other manual checks were not
   walked.
+- Build, install: `dist\Sofa-Setup-2.4.2.exe` installed; the installed file is the setup's, version and
+  Installed apps show 2.4.2, and Sofa started from it.
+- Linux, in the release workflow: 85 of 85 PASS. On the PR, C7 failed once and passed on a rerun.
 
 ### 2.4.1 (2026-12-08)
 
