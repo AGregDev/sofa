@@ -1432,7 +1432,7 @@ impl App {
         self.gfx.text(&body, rect.x + 1.25 * r, rect.y + 2.75 * r, w - 2.5 * r, r, 400, theme().t2.alpha(p), Align::Left, 3, 0.0);
     }
 
-    /// Start-up: Sofa's name on black, then Home fades in under it.
+    /// Start-up: Sofa's mark and name on black, then Home fades in under them.
     fn draw_splash(&mut self, now: f64) {
         let t = now - self.boot_at;
         if t > 1000.0 || self.motion() == 0.0 {
@@ -1443,7 +1443,10 @@ impl App {
         let a = 1.0 - ease(((t - 350.0) / 550.0).clamp(0.0, 1.0)) as f32;
         self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().deep.alpha(a), 0.0);
         let name = 1.0 - ease(((t - 250.0) / 350.0).clamp(0.0, 1.0)) as f32;
-        self.gfx.text("Sofa", 0.0, h / 2.0 - 1.9 * r, w, 2.75 * r, 600, theme().t1.alpha(name.min(a)), Align::Center, 0, -0.02);
+        // The mark over the name, the pair centred.
+        let icon = self.icon_png.clone();
+        self.gfx.image(&icon, Rect::new(w / 2.0 - 2.25 * r, h / 2.0 - 5.0 * r, 4.5 * r, 4.5 * r), Fit::Contain, 0.0, name.min(a));
+        self.gfx.text("Sofa", 0.0, h / 2.0 + 0.5 * r, w, 2.75 * r, 600, theme().t1.alpha(name.min(a)), Align::Center, 0, -0.02);
     }
 }
 
