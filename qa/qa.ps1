@@ -203,6 +203,16 @@ Shot '03-home-row2'
 Key Esc
 $s = State
 Check 'H4 Back on Home returns to the first tile' ($s.focus -eq '0,0' -and $s.tab -eq 'home' -and $s.layer -eq 'none') "$($s.tab) $($s.focus) $($s.layer)"
+# The mouse: the first report is where it is, the next a move; the Desktop button shows, and a
+# press (here Right, then Left back) puts it away.
+[QaWin]::PostMessage($script:h, 0x0200, [IntPtr]0, [IntPtr](300 + (300 -shl 16))) | Out-Null
+[QaWin]::PostMessage($script:h, 0x0200, [IntPtr]0, [IntPtr](340 + (320 -shl 16))) | Out-Null
+Start-Sleep -Milliseconds 400
+$mouse = (State).desk
+Shot '02b-home-mouse' 300
+Key Right; Key Left
+$s = State
+Check 'H5 The mouse shows the Desktop button; a press puts it away' ($mouse -eq 'on' -and $s.desk -eq 'off' -and $s.focus -eq '0,0') "mouse $mouse, after a press $($s.desk)"
 # A keyboard and no controller: Esc on the first tile, with nothing left to go back from, opens
 # the quick menu (Quit and Power), and Esc closes it again.
 Key Esc

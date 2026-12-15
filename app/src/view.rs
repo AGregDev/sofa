@@ -261,10 +261,27 @@ impl App {
             ease((since / 140.0).clamp(0.0, 1.0)) as f32 * (1.0 - ease(((since - 1500.0) / 300.0).clamp(0.0, 1.0)) as f32)
         };
         let status = 1.0 - hud;
+        // At the right end, for a mouse: the Desktop button (gone once a controller is pressed).
+        self.desk_button = None;
+        let mut right = w - pad;
+        if self.desk_button_shown() {
+            let label = "Desktop";
+            let (tw, _) = self.gfx.measure(label, 1.125 * r, 500);
+            let b = Rect::new(right - (3.75 * r + tw), cy - 1.125 * r, 3.75 * r + tw, 2.25 * r);
+            let hover = self.pointer && self.mouse.is_some_and(|(x, y)| b.contains(x, y));
+            self.gfx.fill(b, if hover { theme().raised } else { theme().card }, 1.125 * r);
+            self.gfx.stroke(b.inset(0.5), if hover { theme().t3 } else { theme().line }, 1.125 * r - 0.5, 1.0);
+            if let Some((n, svg)) = icons::icon("desktop") {
+                self.gfx.icon(n, svg, Rect::new(b.x + 0.875 * r, cy - 0.625 * r, 1.25 * r, 1.25 * r), theme().t1, false, 1.5);
+            }
+            self.gfx.text(label, b.x + 2.75 * r, cy - 0.73 * r, tw + 4.0, 1.125 * r, 500, theme().t1, Align::Left, 0, 0.0);
+            self.desk_button = Some(b);
+            right = b.x - 2.0 * r;
+        }
         if status > 0.0 {
             let clock = clock_text();
             let (cw, _) = self.gfx.measure(&clock, size, 400);
-            let mut rx = w - pad - cw;
+            let mut rx = right - cw;
             self.gfx.text(&clock, rx, cy - size * 0.65, cw + 4.0, size, 400, theme().t2.alpha(status), Align::Left, 0, 0.0);
             let info = self.input.info();
             if let (true, Some(b)) = (info.connected, info.battery) {
@@ -305,7 +322,7 @@ impl App {
             let (v, muted) = (self.audio.volume.unwrap_or(0.0), self.audio.muted);
             let text = if muted { "Muted".to_owned() } else { format!("{}%", (v * 100.0).round()) };
             let (tw, _) = self.gfx.measure(&text, size, 400);
-            let tx = w - pad - tw;
+            let tx = right - tw;
             self.gfx.text(&text, tx, cy - size * 0.65, tw + 4.0, size, 400, theme().t1.alpha(hud), Align::Left, 0, 0.0);
             let bar = Rect::new(tx - 1.25 * r - 10.0 * r, cy - 0.1875 * r, 10.0 * r, 0.375 * r);
             self.gfx.fill(bar, theme().raised.alpha(hud), 0.1875 * r);
@@ -1432,7 +1449,7 @@ impl App {
         self.gfx.text(&body, rect.x + 1.25 * r, rect.y + 2.75 * r, w - 2.5 * r, r, 400, theme().t2.alpha(p), Align::Left, 3, 0.0);
     }
 
-    /// Start-up: Sofa's name on black, then Home fades in under it.
+    /// Start-up: Sofa's mark and name on black, then Home fades in under them.
     fn draw_splash(&mut self, now: f64) {
         let t = now - self.boot_at;
         if t > 1000.0 || self.motion() == 0.0 {
@@ -1443,7 +1460,10 @@ impl App {
         let a = 1.0 - ease(((t - 350.0) / 550.0).clamp(0.0, 1.0)) as f32;
         self.gfx.fill(Rect::new(0.0, 0.0, w, h), theme().deep.alpha(a), 0.0);
         let name = 1.0 - ease(((t - 250.0) / 350.0).clamp(0.0, 1.0)) as f32;
-        self.gfx.text("Sofa", 0.0, h / 2.0 - 1.9 * r, w, 2.75 * r, 600, theme().t1.alpha(name.min(a)), Align::Center, 0, -0.02);
+        // The mark over the name, the pair centred.
+        let icon = self.icon_png.clone();
+        self.gfx.image(&icon, Rect::new(w / 2.0 - 2.25 * r, h / 2.0 - 5.0 * r, 4.5 * r, 4.5 * r), Fit::Contain, 0.0, name.min(a));
+        self.gfx.text("Sofa", 0.0, h / 2.0 + 0.5 * r, w, 2.75 * r, 600, theme().t1.alpha(name.min(a)), Align::Center, 0, -0.02);
     }
 }
 

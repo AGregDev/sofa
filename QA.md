@@ -30,6 +30,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | H2 | Right moves along the row |
 | H3 | Down moves to the next row |
 | H4 | Back (○) on Home returns to the first tile |
+| H5 | Moving the mouse shows the pointer and a Desktop button at the top right of Home; a press puts both away |
 | E1 | A keyboard and no controller: Esc on Home's first tile, nothing open, opens the quick menu |
 | E2 | Power is reachable in it with the arrows |
 | E3 | Esc in the quick menu closes it |
@@ -192,7 +193,7 @@ New in 2.4:
 xvfb-run -a -s "-screen 0 1920x1080x24" bash qa/qa.sh target/release/sofa shots/linux
 ```
 
-The same 85 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
+The same 86 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
 (`.github/workflows/linux.yml`) on every push under Xvfb. Sofa runs with `--qa --size
 1600x900`: its own folder in `$TMPDIR/sofa-qa`, no window-manager watch, nothing launched,
 installed or changed outside that folder. The run drives it through the QA control pipe
@@ -260,6 +261,21 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 
 ## Results
 
+### 2.4.3 (2026-12-15)
+
+- A new icon (graphite couch on an amber tile) in the program, the installer, the AppImage, the
+  top bar and the welcome screen; the start-up screen shows the mark above the name.
+- A Desktop button at the top right of Home for a mouse and keyboard: it shows once the mouse
+  moves (with the pointer) or while no controller is connected, and a press puts it away (H5).
+- Unit tests and clippy on both targets: all PASS, no warnings.
+- Automated UI run on the 2.4.3 build with the Desktop button: 86 of 86 PASS (new: H5), X1
+  included.
+- Build, install: B1 to B3 PASS, again on the build with the Desktop button. `dist\Sofa-Setup-2.4.3.exe` (2.2 MB, version resource 2.4.3)
+  installed over 2.4.2 without admin; the installed file is the setup's, Installed apps shows
+  2.4.3, the Start menu shortcut is there, `%APPDATA%\sofa` kept, and Sofa started from it. No
+  Run key, as "Start Sofa with Windows" is off in these settings.
+- Not yet: the manual checks on real hardware and the Linux run.
+
 ### 2.4.2 (2026-12-13)
 
 - A tile can name the program its script ends up starting (`program`), and hold it while Sofa is
@@ -270,6 +286,9 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 - Manual, on real hardware (M34, one game started from a script): pause, silence and resume PASS,
   four times in a row; two copies both held, with a card each. The other manual checks were not
   walked.
+- Build, install: `dist\Sofa-Setup-2.4.2.exe` installed; the installed file is the setup's, version and
+  Installed apps show 2.4.2, and Sofa started from it.
+- Linux, in the release workflow: 85 of 85 PASS. On the PR, C7 failed once and passed on a rerun.
 
 ### 2.4.1 (2026-12-08)
 

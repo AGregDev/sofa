@@ -3,7 +3,7 @@
 //! 67.5, one easing curve, warm graphite with one amber accent.
 
 use crate::audio;
-use crate::gfx::{Color, Gfx};
+use crate::gfx::{Color, Gfx, Rect};
 use crate::input::{self, Action, Input, Lights, PadKind};
 use crate::library::{self, Item, Launch};
 use crate::media::{self, NowPlaying};
@@ -663,6 +663,12 @@ pub struct App {
     pub(crate) version: &'static str,
     pub(crate) icon_png: PathBuf,
     pub(crate) welcome_jpg: PathBuf,
+    /// The mouse moved over Sofa since the last press: the pointer shows, and so does the
+    /// Desktop button. `mouse` is where it was last seen (the first report is not a move).
+    pub pointer: bool,
+    pub(crate) mouse: Option<(f32, f32)>,
+    /// Where the Desktop button was drawn, while it is on screen.
+    pub(crate) desk_button: Option<Rect>,
     steam_tip: bool,
     unfocused_at: Option<f64>,
     trimmed: bool,
@@ -860,6 +866,9 @@ impl App {
             version: env!("CARGO_PKG_VERSION"),
             icon_png,
             welcome_jpg,
+            pointer: false,
+            mouse: None,
+            desk_button: None,
             steam_tip: false,
             unfocused_at: None,
             trimmed: false,
@@ -1167,6 +1176,8 @@ impl App {
 
     pub fn action(&mut self, a: Action, now: f64) {
         self.dirty = true;
+        // A press puts the pointer away until the mouse moves again.
+        self.pointer = false;
         if a == Action::Home {
             return self.home_action(now);
         }
@@ -1747,6 +1758,41 @@ impl App {
         self.scan_in_background(now);
         let n = self.items.iter().filter(|i| i.source != "system").count();
         self.toast("Library rescanned", &format!("{n} games and apps"));
+    }
+
+    /// The mouse moved over Sofa's window (client pixels). Windows and X11 also report where it
+    /// is when the window appears under it; that first report shows nothing.
+    pub fn mouse_moved(&mut self, x: f32, y: f32) {
+        let moved = self.mouse.is_some_and(|m| m != (x, y));
+        let was_over = self.desk_button.is_some_and(|b| self.mouse.is_some_and(|(mx, my)| b.contains(mx, my)));
+        self.mouse = Some((x, y));
+        let over = self.desk_button.is_some_and(|b| b.contains(x, y));
+        if moved && !self.pointer {
+            self.pointer = true;
+            self.dirty = true;
+        }
+        if over != was_over {
+            self.dirty = true;
+        }
+    }
+
+    /// A left click: the Desktop button is the one thing the mouse presses.
+    pub fn mouse_click(&mut self, x: f32, y: f32) {
+        self.mouse = Some((x, y));
+        if !self.pointer {
+            self.pointer = true;
+            self.dirty = true;
+        }
+        if self.desk_button.is_some_and(|b| b.contains(x, y)) {
+            self.dirty = true;
+            self.desktop();
+        }
+    }
+
+    /// The Desktop button shows on Home's screen, with no layer over it, once the mouse moved
+    /// or while no controller is connected (a keyboard and mouse PC).
+    pub(crate) fn desk_button_shown(&self) -> bool {
+        self.layers.is_empty() && (self.pointer || !self.pad_connected())
     }
 
     /// Desktop mode: Sofa steps aside; the PS button brings it back.
@@ -2727,7 +2773,7 @@ impl App {
             Some(Layer::Quick { focus, .. }) => format!("quick:{}", focus.key()),
         };
         format!(
-            "state|tab={}|focus={},{}|tile={}|layer={}|rows={}|items={}|running={}|toast={}|sleep={}|volume={}|output={}|mic={}|music={}|resume={}|overlay={}|rowkeys={}",
+            "state|tab={}|focus={},{}|tile={}|layer={}|rows={}|items={}|running={}|toast={}|sleep={}|volume={}|output={}|mic={}|music={}|resume={}|overlay={}|desk={}|rowkeys={}",
             self.tab,
             self.focus.0,
             self.focus.1,
@@ -2748,6 +2794,7 @@ impl App {
                 (None, None) => "-".to_owned(),
             },
             if self.gfx.overlay_shown() { "on" } else { "off" },
+            if self.desk_button_shown() { "on" } else { "off" },
             self.rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>().join(",")
         )
     }

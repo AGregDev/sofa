@@ -92,6 +92,8 @@ thread_local! {
     /// Window messages that arrived while the app was busy (a Win32 call inside an action
     /// sends messages back to this window); handled right after.
     static DEFERRED: RefCell<Vec<(u32, usize, isize)>> = const { RefCell::new(Vec::new()) };
+    /// The pointer shows over Sofa (the mouse moved since the last press), as last set.
+    static POINTER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub(crate) static LOG: OnceLock<PathBuf> = OnceLock::new();
@@ -238,6 +240,8 @@ fn ours(msg: u32) -> bool {
         WM_KEYDOWN
             | WM_SYSKEYDOWN
             | WM_KEYUP
+            | WM_MOUSEMOVE
+            | WM_LBUTTONUP
             | WM_CHAR
             | WM_SIZE
             | WM_ACTIVATEAPP
@@ -259,6 +263,13 @@ fn ours(msg: u32) -> bool {
             | media::WM_MEDIA
             | spotify::WM_MUSIC
     )
+}
+
+/// The arrow over Sofa, or no pointer at all (a controller UI, until the mouse moves).
+#[cfg(windows)]
+fn set_pointer(on: bool) {
+    // SAFETY: the system arrow is shared and never freed; SetCursor only changes what shows.
+    unsafe { SetCursor(if on { LoadCursorW(None, IDC_ARROW).ok() } else { None }) };
 }
 
 /// Handles the messages that need the app. When it is busy, the message waits in DEFERRED.
@@ -342,6 +353,21 @@ fn handle(hwnd: HWND, msg: u32, w: usize, l: isize) -> Option<LRESULT> {
         WM_KEYUP => {
             with_app(|app| app.input.key_event(w as u16, false));
             None
+        }
+        WM_MOUSEMOVE | WM_LBUTTONUP => {
+            let (x, y) = (f32::from(l as u16 as i16), f32::from((l >> 16) as u16 as i16));
+            with_app(|app| {
+                let before = app.pointer;
+                if msg == WM_MOUSEMOVE {
+                    app.mouse_moved(x, y);
+                } else {
+                    app.mouse_click(x, y);
+                }
+                if app.pointer != before {
+                    log_state(app);
+                }
+            });
+            Some(LRESULT(0))
         }
         WM_CHAR => {
             let c = char::from_u32(w as u32)?;
@@ -505,8 +531,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         WM_ERASEBKGND => return LRESULT(1),
         WM_SETCURSOR if (lparam.0 & 0xffff) as u32 == HTCLIENT => {
-            // SAFETY: hides the pointer over Sofa; it is a controller UI.
-            unsafe { SetCursor(None) };
+            set_pointer(POINTER.with(|p| p.get()));
             return LRESULT(1);
         }
         // Alt alone would open the (absent) window menu and swallow the next key.
@@ -848,6 +873,11 @@ fn main() -> Result<()> {
                 log("graphics failed three times; restarting Sofa");
                 relaunch = true;
                 break 'run;
+            }
+            // The pointer follows the mouse: shown once it moves, put away by a press.
+            let pointer = with_app(|app| app.pointer).unwrap_or(false);
+            if POINTER.with(|p| p.replace(pointer)) != pointer && front {
+                set_pointer(pointer);
             }
             if draw {
                 with_app(|app| app.draw(t));
