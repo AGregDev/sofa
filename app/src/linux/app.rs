@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
-use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::platform::x11::{EventLoopBuilderExtX11, WindowAttributesExtX11, WindowType};
@@ -111,7 +111,8 @@ struct Runner {
     id: isize,
     focused: bool,
     mods: ModifiersState,
-    /// The pointer shows over Sofa (the mouse moved since the last press), as last set.
+    /// The pointer shows over Sofa, as last set: the mouse moved since the last press, or Sofa
+    /// is not the window in front.
     pointer: bool,
     /// When the next frame may be drawn (60 a second while something moves).
     next_frame: f64,
@@ -385,11 +386,21 @@ impl Runner {
                 }
             }
             "home" => self.home_button(false, t),
-            // The mouse moved to x y (H5: the Desktop button).
-            "mouse" => {
+            // The mouse moved to x y (H5: the Desktop button), or clicked there (H6).
+            "mouse" | "click" => {
                 let mut xy = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok());
                 if let (Some(app), Some(x), Some(y)) = (self.app.as_mut(), xy.next(), xy.next()) {
-                    app.mouse_moved(x, y);
+                    if cmd == "click" {
+                        app.mouse_click(x, y, t);
+                    } else {
+                        app.mouse_moved(x, y, t);
+                    }
+                    log_state(app);
+                }
+            }
+            "rclick" => {
+                if let Some(app) = self.app.as_mut() {
+                    app.mouse_back(t);
                     log_state(app);
                 }
             }
@@ -499,8 +510,9 @@ impl Runner {
         let wait = if live || remote { 250.0 } else { 500.0 };
         let wait = if busy { 16.0 } else { wait };
         let errors = app.draw_errors;
-        // The pointer follows the mouse: shown once it moves, put away by a press.
-        let pointer = app.pointer;
+        // The pointer follows the mouse: shown once it moves, put away by a press, and hidden
+        // only while Sofa is the window in front.
+        let pointer = app.pointer || !front;
         if pointer != self.pointer {
             self.pointer = pointer;
             if let Some(w) = &self.window {
@@ -579,14 +591,35 @@ impl ApplicationHandler<Msg> for Runner {
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(app) = self.app.as_mut() {
-                    app.mouse_moved(position.x as f32, position.y as f32);
+                    app.mouse_moved(position.x as f32, position.y as f32, t);
                 }
             }
             WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
                 if let Some(app) = self.app.as_mut()
                     && let Some((x, y)) = app.mouse
                 {
-                    app.mouse_click(x, y);
+                    app.mouse_click(x, y, t);
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Right, .. } => {
+                if let Some(app) = self.app.as_mut() {
+                    app.mouse_back(t);
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                // In notches of 120, as Windows counts them: up and left are positive.
+                let (dx, dy) = match delta {
+                    MouseScrollDelta::LineDelta(x, y) => (x * 120.0, y * 120.0),
+                    MouseScrollDelta::PixelDelta(p) => (p.x as f32 * 3.0, p.y as f32 * 3.0),
+                };
+                let shift = self.mods.shift_key();
+                if let Some(app) = self.app.as_mut() {
+                    if dy != 0.0 {
+                        app.mouse_wheel(dy as i32, shift, t);
+                    }
+                    if dx != 0.0 {
+                        app.mouse_wheel(-dx as i32, true, t);
+                    }
                 }
             }
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, text, state, repeat, .. }, is_synthetic, .. } => {

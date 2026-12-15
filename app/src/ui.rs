@@ -615,6 +615,25 @@ pub(crate) struct Keyboard {
     pub typed: bool,
 }
 
+/// Something on screen the mouse can press, recorded where it is drawn.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Hit {
+    Desk,
+    /// A tab, by its index in `tabs()`.
+    Tab(usize),
+    /// A tile on the shelf: (row, column), and whether it shows whole.
+    Tile(usize, usize, bool),
+    /// An option of the sheet, dialog or welcome on top.
+    Opt(usize),
+    Ctl(Ctl),
+    /// A key of the on-screen keyboard, (row, column) as `Keyboard::key`.
+    Key(usize, usize),
+    /// A search result beside the keyboard.
+    Result(usize),
+    /// The panel of the layer on top: a click there is not a click outside.
+    Panel,
+}
+
 #[derive(Clone)]
 pub(crate) enum Layer {
     Sheet { title: String, sub: String, opts: Vec<Opt>, focus: usize, kind: SheetKind },
@@ -667,8 +686,11 @@ pub struct App {
     /// Desktop button. `mouse` is where it was last seen (the first report is not a move).
     pub pointer: bool,
     pub(crate) mouse: Option<(f32, f32)>,
-    /// Where the Desktop button was drawn, while it is on screen.
-    pub(crate) desk_button: Option<Rect>,
+    /// What the mouse can press, as last drawn (topmost last), and what it is over.
+    pub(crate) hits: Vec<(Rect, Hit)>,
+    pub(crate) hover: Option<Hit>,
+    /// Wheel turns not yet a whole notch (touchpads send small steps).
+    wheel: (i32, i32),
     steam_tip: bool,
     unfocused_at: Option<f64>,
     trimmed: bool,
@@ -868,7 +890,9 @@ impl App {
             welcome_jpg,
             pointer: false,
             mouse: None,
-            desk_button: None,
+            hits: Vec::new(),
+            hover: None,
+            wheel: (0, 0),
             steam_tip: false,
             unfocused_at: None,
             trimmed: false,
@@ -1314,6 +1338,13 @@ impl App {
     }
 
     fn focus_changed(&mut self, before: (usize, usize), now: f64) {
+        self.focus_shown(before, now);
+        self.reveal(now, true);
+    }
+
+    /// A new focus takes its look (the tile grows, the hero follows) without scrolling: the
+    /// mouse moved onto a tile that shows whole.
+    fn focus_shown(&mut self, before: (usize, usize), now: f64) {
         let dur = 200.0 * self.motion();
         if let Some(t) = self.rows.get(before.0).and_then(|r| r.tiles.get(before.1)) {
             let key = format!("{}:{}", self.rows[before.0].key, self.tile_id(t));
@@ -1325,7 +1356,6 @@ impl App {
             self.hero_pending = Some((id, now));
         }
         self.tab_focus.insert(self.tab.clone(), self.focus);
-        self.reveal(now, true);
     }
 
     fn switch_tab(&mut self, d: i32, now: f64) {
@@ -1761,31 +1791,144 @@ impl App {
     }
 
     /// The mouse moved over Sofa's window (client pixels). Windows and X11 also report where it
-    /// is when the window appears under it; that first report shows nothing.
-    pub fn mouse_moved(&mut self, x: f32, y: f32) {
+    /// is when the window appears under it; that first report shows nothing. The first move
+    /// shows the pointer; moves after it focus what they are over (a tile only while it shows
+    /// whole, so the shelf never scrolls away under the pointer).
+    /// Returns whether anything changed (the state line is worth logging).
+    pub fn mouse_moved(&mut self, x: f32, y: f32, now: f64) -> bool {
         let moved = self.mouse.is_some_and(|m| m != (x, y));
-        let was_over = self.desk_button.is_some_and(|b| self.mouse.is_some_and(|(mx, my)| b.contains(mx, my)));
         self.mouse = Some((x, y));
-        let over = self.desk_button.is_some_and(|b| b.contains(x, y));
-        if moved && !self.pointer {
-            self.pointer = true;
-            self.dirty = true;
+        if !moved {
+            return false;
         }
-        if over != was_over {
-            self.dirty = true;
-        }
-    }
-
-    /// A left click: the Desktop button is the one thing the mouse presses.
-    pub fn mouse_click(&mut self, x: f32, y: f32) {
-        self.mouse = Some((x, y));
         if !self.pointer {
             self.pointer = true;
             self.dirty = true;
+            return true;
         }
-        if self.desk_button.is_some_and(|b| b.contains(x, y)) {
-            self.dirty = true;
-            self.desktop();
+        let hit = self.hit_at(x, y);
+        if hit == self.hover {
+            return false;
+        }
+        self.hover = hit;
+        self.dirty = true;
+        match hit {
+            Some(Hit::Tile(row, col, true)) => self.focus_tile(row, col, false, now),
+            // Quietly: a sound for every option the pointer passes would chatter.
+            Some(h @ (Hit::Opt(_) | Hit::Ctl(_) | Hit::Key(..) | Hit::Result(_))) => {
+                self.focus_hit(h);
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// A left click presses what it is on, as ✕ would once it has the focus. Outside a sheet,
+    /// dialog, keyboard or the quick menu, a click closes it.
+    pub fn mouse_click(&mut self, x: f32, y: f32, now: f64) {
+        self.mouse = Some((x, y));
+        self.pointer = true;
+        self.dirty = true;
+        match self.hit_at(x, y) {
+            Some(Hit::Desk) => self.desktop(),
+            Some(Hit::Tab(i)) if self.tabs().get(i).is_some_and(|&(k, _)| k != self.tab) => {
+                let k = self.tabs()[i].0;
+                sound::play(Sound::Move);
+                self.set_tab(k, now);
+            }
+            Some(Hit::Tab(_)) => {}
+            Some(Hit::Tile(row, col, whole)) => {
+                if self.focus != (row, col) && !whole {
+                    // Half off screen: the first click brings it in, the next one opens it.
+                    self.focus_tile(row, col, true, now);
+                } else {
+                    self.focus_tile(row, col, false, now);
+                    self.mouse_action(Action::Accept, now);
+                }
+            }
+            Some(h @ (Hit::Opt(_) | Hit::Ctl(_) | Hit::Key(..) | Hit::Result(_))) => {
+                self.focus_hit(h);
+                self.mouse_action(Action::Accept, now);
+            }
+            Some(Hit::Panel) => {}
+            None => {
+                if matches!(self.layers.last(), Some(Layer::Sheet { .. } | Layer::Dialog { .. } | Layer::Keyboard(_) | Layer::Quick { .. })) {
+                    self.mouse_action(Action::Back, now);
+                }
+            }
+        }
+        self.hover = self.hit_at(x, y);
+    }
+
+    /// A right click goes back, as Escape does (on Home's first tile it opens the quick menu).
+    pub fn mouse_back(&mut self, now: f64) {
+        self.pointer = true;
+        self.escape(now);
+        self.pointer = true;
+    }
+
+    /// The wheel moves the focus a step per notch (120): up and down, or sideways for a tilt
+    /// or with Shift held.
+    pub fn mouse_wheel(&mut self, delta: i32, sideways: bool, now: f64) {
+        let acc = if sideways { &mut self.wheel.1 } else { &mut self.wheel.0 };
+        *acc += delta;
+        let steps = *acc / 120;
+        *acc -= steps * 120;
+        // Turned away from you (positive) is up, and left for a sideways tilt.
+        let a = match (sideways, steps > 0) {
+            (false, true) => Action::Up,
+            (false, false) => Action::Down,
+            (true, true) => Action::Left,
+            (true, false) => Action::Right,
+        };
+        for _ in 0..steps.unsigned_abs() {
+            self.mouse_action(a, now);
+        }
+    }
+
+    /// An action from the mouse: as a press, but the pointer stays.
+    fn mouse_action(&mut self, a: Action, now: f64) {
+        self.action(a, now);
+        self.pointer = true;
+    }
+
+    fn hit_at(&self, x: f32, y: f32) -> Option<Hit> {
+        self.hits.iter().rev().find(|(r, _)| r.contains(x, y)).map(|&(_, h)| h)
+    }
+
+    /// Focuses a tile on the shelf; `reveal` scrolls it on screen.
+    fn focus_tile(&mut self, row: usize, col: usize, reveal: bool, now: f64) {
+        if !self.layers.is_empty() || self.rows.get(row).is_none_or(|r| col >= r.tiles.len()) {
+            return;
+        }
+        let before = self.focus;
+        if before == (row, col) {
+            return;
+        }
+        self.focus = (row, col);
+        if reveal {
+            self.focus_changed(before, now);
+        } else {
+            self.focus_shown(before, now);
+        }
+    }
+
+    /// Focuses an option, control, key or result of the layer on top; whether the focus moved.
+    fn focus_hit(&mut self, h: Hit) -> bool {
+        match (self.layers.last_mut(), h) {
+            (Some(Layer::Sheet { focus, opts, .. } | Layer::Dialog { focus, opts, .. } | Layer::Welcome { focus, opts, .. }), Hit::Opt(i)) if i < opts.len() => {
+                std::mem::replace(focus, i) != i
+            }
+            (Some(Layer::Quick { focus, .. }), Hit::Ctl(c)) => std::mem::replace(focus, c) != c,
+            (Some(Layer::Keyboard(kb)), Hit::Key(row, col)) => {
+                let moved = kb.key != (row, col) || kb.result.is_some();
+                kb.key = (row, col);
+                kb.result = None;
+                kb.typed = false;
+                moved
+            }
+            (Some(Layer::Keyboard(kb)), Hit::Result(n)) if n < kb.hits.len() => kb.result.replace(n) != Some(n),
+            _ => false,
         }
     }
 
@@ -1803,7 +1946,7 @@ impl App {
         }
         self.shell.desktop = true;
         self.shell.hand_off();
-        shell::minimize(self.shell.sofa);
+        shell::to_desktop(self.shell.sofa);
     }
 
     // ---------- Layers ----------

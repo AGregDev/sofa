@@ -31,6 +31,7 @@ writes `shots\qa.txt`. Exit code 0 means every check passed.
 | H3 | Down moves to the next row |
 | H4 | Back (○) on Home returns to the first tile |
 | H5 | Moving the mouse shows the pointer and a Desktop button at the top right of Home; a press puts both away |
+| H6 | The mouse over a tile focuses it; a right click goes back (then opens the quick menu), a click outside the menu closes it |
 | E1 | A keyboard and no controller: Esc on Home's first tile, nothing open, opens the quick menu |
 | E2 | Power is reachable in it with the arrows |
 | E3 | Esc in the quick menu closes it |
@@ -193,7 +194,7 @@ New in 2.4:
 xvfb-run -a -s "-screen 0 1920x1080x24" bash qa/qa.sh target/release/sofa shots/linux
 ```
 
-The same 86 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
+The same 87 checks as `qa\qa.ps1`, with the same names, run by the Linux workflow
 (`.github/workflows/linux.yml`) on every push under Xvfb. Sofa runs with `--qa --size
 1600x900`: its own folder in `$TMPDIR/sofa-qa`, no window-manager watch, nothing launched,
 installed or changed outside that folder. The run drives it through the QA control pipe
@@ -260,6 +261,22 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 | LM18 | Performance: an NVIDIA card (proprietary driver) and an AMD card show their use and video memory as `nvidia-smi` and `amdgpu_top` do; an Intel card says it is not reported. The overlay stays over a Proton game on GNOME (Wayland and Xorg) and KDE |
 
 ## Results
+
+### 2.4.4 (2026-12-16)
+
+- The mouse works everywhere: moving onto a tile focuses it (only a tile that shows whole, so
+  the shelf never scrolls away under the pointer), a click opens it (a tile cut off at the edge
+  is brought in by the first click), and clicks press tabs, options in sheets and dialogs, the
+  quick menu's controls, the keyboard's keys and search results. A right click is Escape, a click
+  outside a sheet, dialog, keyboard or the quick menu closes it, and the wheel moves the focus
+  (sideways with Shift or a tilt).
+- Desktop hands the screen to the desktop itself (it went to the next window, a game client
+  that then held the mouse), and the pointer is hidden only while Sofa is the window in front.
+- Unit tests and clippy on both targets: all PASS, no warnings.
+- Automated UI run: 87 of 87 PASS (new: H6), X1 included.
+- Build, install: `dist\Sofa-Setup-2.4.4.exe` (2.2 MB, version resource 2.4.4) installed over
+  the 2.4.3 debug build without admin; Installed apps shows 2.4.4 and Sofa started from it.
+- Not yet: the mouse on the TV (hover, clicks, wheel), Linux's run on the PR, the manual checks.
 
 ### 2.4.3 (2026-12-15)
 

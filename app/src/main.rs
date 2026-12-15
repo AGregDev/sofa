@@ -92,7 +92,8 @@ thread_local! {
     /// Window messages that arrived while the app was busy (a Win32 call inside an action
     /// sends messages back to this window); handled right after.
     static DEFERRED: RefCell<Vec<(u32, usize, isize)>> = const { RefCell::new(Vec::new()) };
-    /// The pointer shows over Sofa (the mouse moved since the last press), as last set.
+    /// The pointer shows over Sofa, as last set: the mouse moved since the last press, or Sofa
+    /// is not the window in front (a dock or launcher over it is used with the mouse).
     static POINTER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -242,6 +243,9 @@ fn ours(msg: u32) -> bool {
             | WM_KEYUP
             | WM_MOUSEMOVE
             | WM_LBUTTONUP
+            | WM_RBUTTONUP
+            | WM_MOUSEWHEEL
+            | WM_MOUSEHWHEEL
             | WM_CHAR
             | WM_SIZE
             | WM_ACTIVATEAPP
@@ -354,16 +358,32 @@ fn handle(hwnd: HWND, msg: u32, w: usize, l: isize) -> Option<LRESULT> {
             with_app(|app| app.input.key_event(w as u16, false));
             None
         }
-        WM_MOUSEMOVE | WM_LBUTTONUP => {
+        WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+            // Client pixels for moves and clicks (the wheel's are the screen's, and unused).
             let (x, y) = (f32::from(l as u16 as i16), f32::from((l >> 16) as u16 as i16));
+            let delta = i32::from((w >> 16) as u16 as i16);
             with_app(|app| {
-                let before = app.pointer;
-                if msg == WM_MOUSEMOVE {
-                    app.mouse_moved(x, y);
-                } else {
-                    app.mouse_click(x, y);
-                }
-                if app.pointer != before {
+                let changed = match msg {
+                    WM_MOUSEMOVE => app.mouse_moved(x, y, t),
+                    WM_LBUTTONUP => {
+                        app.mouse_click(x, y, t);
+                        true
+                    }
+                    WM_RBUTTONUP => {
+                        app.mouse_back(t);
+                        true
+                    }
+                    // A tilt to the right is positive; Sofa's wheel counts left as positive.
+                    WM_MOUSEHWHEEL => {
+                        app.mouse_wheel(-delta, true, t);
+                        true
+                    }
+                    _ => {
+                        app.mouse_wheel(delta, w & 0x0004 != 0, t);
+                        true
+                    }
+                };
+                if changed {
                     log_state(app);
                 }
             });
@@ -874,9 +894,10 @@ fn main() -> Result<()> {
                 relaunch = true;
                 break 'run;
             }
-            // The pointer follows the mouse: shown once it moves, put away by a press.
-            let pointer = with_app(|app| app.pointer).unwrap_or(false);
-            if POINTER.with(|p| p.replace(pointer)) != pointer && front {
+            // The pointer follows the mouse: shown once it moves, put away by a press, and hidden
+            // only while Sofa is the window in front.
+            let pointer = with_app(|app| app.pointer).unwrap_or(false) || !front;
+            if POINTER.with(|p| p.replace(pointer)) != pointer {
                 set_pointer(pointer);
             }
             if draw {
