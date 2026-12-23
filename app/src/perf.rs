@@ -46,6 +46,13 @@ pub fn main_gpu(gpus: &[Gpu]) -> Option<&Gpu> {
     gpus.iter().max_by_key(|g| g.total)
 }
 
+/// The main card's free and total video memory (None: not known, or still being opened).
+pub fn video_room() -> Option<(u64, u64)> {
+    let cards = gpus()?;
+    let card = main_gpu(&cards)?;
+    Some((card.total.saturating_sub(card.used?), card.total))
+}
+
 /// CPU use since the last call, from the system's busy and total time.
 fn cpu() -> Option<u32> {
     static LAST: Mutex<Option<(u64, u64)>> = Mutex::new(None);
@@ -228,6 +235,33 @@ impl Source {
             })
             .collect()
     }
+}
+
+/// The video memory these processes hold. Opens a counter of its own, which takes a while: never
+/// on the window's thread.
+#[cfg(windows)]
+pub fn video_of(pids: &[u32]) -> Option<u64> {
+    use windows::Win32::System::Performance::*;
+    use windows::core::{PCWSTR, w};
+    let (mut query, mut memory) = (PDH_HQUERY::default(), PDH_HCOUNTER::default());
+    // SAFETY: the handles are written into locals, and the query is closed before returning.
+    unsafe {
+        if PdhOpenQueryW(PCWSTR::null(), 0, &mut query) != 0 {
+            return None;
+        }
+        let read = PdhAddEnglishCounterW(query, w!("\\GPU Process Memory(*)\\Dedicated Usage"), 0, &mut memory) == 0 && PdhCollectQueryData(query) == 0;
+        let all = if read { values(memory.0 as usize) } else { Vec::new() };
+        PdhCloseQuery(query);
+        // "pid_1234_luid_0x00000000_0x0000F3D8_phys_0"
+        let of = |name: &str| name.strip_prefix("pid_").and_then(|r| r.split('_').next()).and_then(|p| p.parse::<u32>().ok());
+        (!all.is_empty()).then(|| all.iter().filter(|(n, _)| of(n).is_some_and(|p| pids.contains(&p))).map(|(_, v)| *v as u64).sum())
+    }
+}
+
+/// Linux: not asked yet (Quick Resume holds nothing there).
+#[cfg(not(windows))]
+pub fn video_of(_: &[u32]) -> Option<u64> {
+    None
 }
 
 /// An adapter's LUID (high, low), as DXGI and the counters' names give it.

@@ -467,6 +467,7 @@ impl Runner {
         let mut events = Vec::new();
         if !app.qa {
             for fg in shell::take_foreground_events() {
+                app.thaw_front(fg);
                 events.extend(app.shell.on_foreground(fg, t));
             }
             events.extend(app.shell.tick(t, app.focused));
@@ -842,7 +843,7 @@ pub fn main() -> std::process::ExitCode {
     let mut runner = Runner { args: args.clone(), data, qa, window: None, overlay: None, app: None, id: 0, focused: false, mods: ModifiersState::default(), pointer: false, next_frame: 0.0, relaunch: false };
     let _ = el.run_app(&mut runner);
     if let Some(app) = runner.app.as_mut() {
-        app.unpause();
+        app.let_all_go();
         app.save();
     }
     if runner.relaunch

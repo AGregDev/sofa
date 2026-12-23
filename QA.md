@@ -185,6 +185,7 @@ New in 2.4:
 | M32 | Another program in front, Sofa closed: start Sofa from the Start menu and keep the mouse still. No spinning "starting" pointer stays over Sofa |
 | M33 | DualSense: Left on the quick menu's first control goes to Power, Right on Power to the first; on a Home row the same between its first and last tile; holding a direction stops at the end |
 | M34 | A tile with `program` and `pause` in `sofa.json`: open its program, press PS. The program stands still and silent, moving in Sofa does nothing in it, its card carries the tile's name; Resume continues it, Close ends it with no process left. Two copies open: two cards, both held |
+| M35 | Quick Resume (prototype): switch it on for an offline game, play, press PS. After a second it is silent, uses no CPU, and its card says Paused. Start another game: no question while the graphics card has 8 GB free (half of a smaller one), else Sofa asks to keep or close the paused one. Come back: the first goes on where it was. `qa\quick-resume.ps1 -Name <program>` shows memory and video memory. Quit Sofa, Go to desktop and Alt+Tab each let it go on |
 
 ## 6. Linux
 
