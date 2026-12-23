@@ -63,6 +63,7 @@ pipe (`$TMPDIR/sofa-qa/control`) that `qa/qa.sh` drives.
 | `app/src/social.rs` | Discord voice: RPC pipe on the `discord` thread, OAuth over WinHTTP, secrets (DPAPI, and 1.x's safeStorage values) |
 | `app/src/startmenu.rs` | Start menu enumeration and 256 px icons; runs only in the `--scan` child process |
 | `app/src/platform.rs` | bring to front, launch, browsers and their TV profiles, power, processes, clipboard, working set |
+| `app/src/freeze.rs` | Quick Resume (prototype, Windows): holds a marked game's processes, gives their memory back, the anti-cheat checks |
 | `app/src/install.rs` | install, start with Windows, Start menu shortcut, Installed apps entry, uninstall, removing Sofa 1.x |
 | `app/src/store.rs` | `%APPDATA%\sofa\sofa.json`, same keys as Sofa 1.x |
 | `app/src/sound.rs` | interface sounds, synthesized once into in-memory WAVs |

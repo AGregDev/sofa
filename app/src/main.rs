@@ -11,6 +11,7 @@
 #[cfg_attr(target_os = "linux", path = "linux/audio.rs")]
 mod audio;
 mod draw;
+mod freeze;
 #[cfg_attr(target_os = "linux", path = "linux/gfx.rs")]
 mod gfx;
 mod icons;
@@ -559,7 +560,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         WM_QUERYENDSESSION => return LRESULT(1),
         WM_ENDSESSION => {
             with_app(|app| {
-                app.unpause();
+                app.let_all_go();
                 app.save();
             });
             perf::watch_frames(false);
@@ -819,6 +820,7 @@ fn main() -> Result<()> {
                 let mut events = Vec::new();
                 if !app.qa {
                     for fg in shell::take_foreground_events() {
+                        app.thaw_front(fg);
                         events.extend(app.shell.on_foreground(fg, t));
                     }
                     events.extend(app.shell.tick(t, app.focused));
@@ -911,7 +913,7 @@ fn main() -> Result<()> {
         // there raised exception 0x87A on every exit.
         let app = APP.with(|a| a.borrow_mut().take());
         if let Some(mut app) = app {
-            app.unpause();
+            app.let_all_go();
             app.save();
             // The frame rate's ETW session outlives Sofa unless it is stopped.
             perf::watch_frames(false);

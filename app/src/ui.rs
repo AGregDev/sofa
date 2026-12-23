@@ -3,6 +3,7 @@
 //! 67.5, one easing curve, warm graphite with one amber accent.
 
 use crate::audio;
+use crate::freeze;
 use crate::gfx::{Color, Gfx, Rect};
 use crate::input::{self, Action, Input, Lights, PadKind};
 use crate::library::{self, Item, Launch};
@@ -275,6 +276,18 @@ pub(crate) struct Run {
     pub since: Option<f64>,
 }
 
+/// A game Quick Resume holds: its window's process, every process held, since when (epoch ms),
+/// whether it gave its memory back, and the video memory it keeps (`UNKNOWN` until read).
+struct Frozen {
+    pid: u32,
+    procs: Vec<freeze::Proc>,
+    since: f64,
+    given_back: bool,
+    video: std::sync::Arc<std::sync::atomic::AtomicU64>,
+}
+
+const UNKNOWN: u64 = u64::MAX;
+
 /// A control in the quick menu (the PS button on Home), by what it changes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Ctl {
@@ -476,6 +489,7 @@ pub(crate) enum Act {
     Move(usize, &'static str),
     Hide(usize, bool),
     Rename(usize),
+    Quick(usize),
     Resume(isize),
     CloseRun(isize),
     KillRun(isize),
@@ -697,6 +711,10 @@ pub struct App {
     prune_at: Option<f64>,
     /// Processes Sofa holds still while it is in front (tiles with `pause`).
     paused: Vec<u32>,
+    /// Games Quick Resume holds, until resumed or closed. `freeze_at`: when to hold the ones
+    /// open now (a moment after Sofa comes forward, so they see that they lost the screen).
+    frozen: Vec<Frozen>,
+    freeze_at: Option<f64>,
     /// A named program's window was asked to close: (window, process, when).
     ending: Vec<(isize, u32, f64)>,
     pads: (bool, bool, bool),
@@ -898,6 +916,8 @@ impl App {
             trimmed: false,
             prune_at: None,
             paused: Vec::new(),
+            frozen: Vec::new(),
+            freeze_at: None,
             ending: Vec::new(),
             pads: (false, false, false),
             pending_rescan: false,
@@ -906,6 +926,7 @@ impl App {
         app.apply_settings();
         app.rescan();
         app.recover_paused();
+        app.recover_frozen();
         if !app.store.top_flag("setupDone") {
             app.welcome(now);
         }
@@ -1479,6 +1500,145 @@ impl App {
         }
     }
 
+    // ---------- Quick Resume (prototype) ----------
+
+    pub(crate) fn is_frozen(&self, h: isize) -> bool {
+        self.frozen.iter().any(|f| f.pid == shell::pid(h))
+    }
+
+    /// Holds the open games marked for Quick Resume.
+    fn freeze_tick(&mut self, now: f64) {
+        if self.freeze_at.is_none_or(|at| now < at) {
+            return;
+        }
+        self.freeze_at = None;
+        if self.qa || !self.focused || self.resume_wait.is_some() {
+            return;
+        }
+        let marked = |r: &&Run| r.item.is_some_and(|i| self.items[i].quick && !self.items[i].pause);
+        let open: Vec<(isize, usize)> = self.running.iter().filter(marked).filter_map(|r| Some((r.win.hwnd, r.item?))).filter(|&(h, _)| shell::alive(h) && !self.is_frozen(h)).collect();
+        if open.is_empty() {
+            return;
+        }
+        if let Some(guard) = freeze::guard_running() {
+            crate::log(&format!("quick resume: nothing held, {guard} is running"));
+            return;
+        }
+        for (h, i) in open {
+            // One that is still starting may be behind Sofa for a moment only.
+            if shell::started(h).is_none_or(|t| epoch_ms() - t < 20_000.0) {
+                self.freeze_at = Some(now + 5000.0);
+                continue;
+            }
+            let pid = shell::pid(h);
+            let procs = freeze::family(pid);
+            // Written down first: a Sofa that ends here lets them go at its next start.
+            self.save_frozen(&procs);
+            let held = freeze::hold(&procs);
+            crate::log(&format!("quick resume: hold {} ({} of {} processes)", self.items[i].name, held.len(), procs.len()));
+            if !held.is_empty() {
+                // Read once: it does not change while the game is held. The card's own memory is
+                // opened now too, for the question in `open_item`.
+                let video = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(UNKNOWN));
+                let (to, pids) = (video.clone(), held.iter().map(|p| p.0).collect::<Vec<_>>());
+                std::thread::spawn(move || {
+                    let v = crate::perf::video_of(&pids);
+                    crate::log(&format!("quick resume: {pid} keeps {:?} MB of video memory", v.map(|v| v >> 20)));
+                    to.store(v.unwrap_or(UNKNOWN), Ordering::Relaxed);
+                });
+                let _ = crate::perf::video_room();
+                self.frozen.push(Frozen { pid, procs: held, since: epoch_ms(), given_back: false, video });
+            }
+            self.save_frozen(&[]);
+            self.dirty = true;
+        }
+    }
+
+    /// Another game starts or goes on: the held ones give it their memory.
+    fn give_back_frozen(&mut self) {
+        for f in self.frozen.iter_mut().filter(|f| !f.given_back) {
+            f.given_back = true;
+            let (pid, procs) = (f.pid, f.procs.clone());
+            std::thread::spawn(move || {
+                let t = std::time::Instant::now();
+                let (before, after) = freeze::give_back(&procs);
+                crate::log(&format!("quick resume: {pid} gave back {before} MB, {after} MB left, in {} ms", t.elapsed().as_millis()));
+            });
+        }
+    }
+
+    /// The held game that keeps the most video memory, when the card may not have room for another
+    /// game: its window, what it keeps and what is free (None: not known).
+    fn frozen_in_the_way(&self) -> Option<(isize, Option<u64>, Option<u64>)> {
+        let known = |f: &Frozen| Some(f.video.load(Ordering::Relaxed)).filter(|&v| v != UNKNOWN);
+        let open = |f: &Frozen| self.running.iter().map(|r| r.win.hwnd).find(|&h| shell::pid(h) == f.pid);
+        let (h, held) = self.frozen.iter().filter_map(|f| Some((open(f)?, known(f)))).max_by_key(|&(_, v)| v.unwrap_or(UNKNOWN))?;
+        let room = crate::perf::video_room();
+        crate::log(&format!("quick resume: room on the card {:?} MB, held {:?} MB", room.map(|(f, t)| (f >> 20, t >> 20)), held.map(|v| v >> 20)));
+        freeze::in_the_way(room, held).then_some((h, held, room.map(|r| r.0)))
+    }
+
+    /// Lets held games go: the one of `pid`, or all.
+    fn thaw(&mut self, pid: Option<u32>) {
+        let (go, stay): (Vec<_>, Vec<_>) = std::mem::take(&mut self.frozen).into_iter().partition(|f| pid.is_none_or(|p| p == f.pid));
+        self.frozen = stay;
+        if go.is_empty() {
+            return;
+        }
+        for f in go {
+            freeze::release(&f.procs);
+            crate::log(&format!("quick resume: {} goes on after {:.0} s", f.pid, (epoch_ms() - f.since) / 1000.0));
+        }
+        self.save_frozen(&[]);
+        self.dirty = true;
+    }
+
+    /// A held game came forward without Sofa (Alt+Tab, the taskbar): it goes on. Windows may show
+    /// a stand-in for a window that does not answer, which does not say whose it is.
+    pub fn thaw_front(&mut self, fg: isize) {
+        if self.frozen.is_empty() || fg == self.shell.sofa {
+            return;
+        }
+        #[cfg(windows)]
+        if shell::class_name(fg) == "Ghost" {
+            self.thaw(None);
+            return;
+        }
+        self.thaw(Some(shell::pid(fg)));
+    }
+
+    /// Keeps the held processes (and `more`, about to be) in `frozen.json`, for `recover_frozen`.
+    fn save_frozen(&self, more: &[freeze::Proc]) {
+        let all: Vec<freeze::Proc> = self.frozen.iter().flat_map(|f| f.procs.iter()).chain(more).copied().collect();
+        let file = self.cache.join("frozen.json");
+        if all.is_empty() {
+            let _ = std::fs::remove_file(file);
+        } else if let Ok(text) = serde_json::to_string(&all) {
+            let _ = std::fs::write(file, text);
+        }
+    }
+
+    /// Games a Sofa that was ended (a crash, an update) left standing still.
+    fn recover_frozen(&mut self) {
+        if self.qa {
+            return;
+        }
+        let file = self.cache.join("frozen.json");
+        let left: Vec<freeze::Proc> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        if !left.is_empty() {
+            crate::log(&format!("quick resume: letting go {left:?}"));
+            freeze::release(&left);
+            let _ = std::fs::remove_file(file);
+        }
+    }
+
+    /// Everything Sofa holds goes on: Sofa is ending, or the person goes to the desktop.
+    pub fn let_all_go(&mut self) {
+        self.freeze_at = None;
+        self.unpause();
+        self.thaw(None);
+    }
+
     /// A Sofa that ended without letting a program go (a crash) left it standing still.
     fn recover_paused(&mut self) {
         for h in self.program_windows() {
@@ -1490,6 +1650,7 @@ impl App {
     /// still playing its sound) is ended a little later.
     fn close_run(&mut self, h: isize, now: f64) {
         self.unpause_one(shell::pid(h));
+        self.thaw(Some(shell::pid(h)));
         if self.run_of(h).and_then(|r| r.item).is_some_and(|i| self.items[i].program) {
             self.ending.push((h, shell::pid(h), now));
         }
@@ -1560,7 +1721,12 @@ impl App {
             spawn_scan(&self.cache, &[(w.exe.clone(), png.clone())], false, self.shell.sofa, WM_ICON);
         }
         self.running.insert(0, Run { win: w, item, icon, since });
-        self.running.truncate(6);
+        // The oldest cards go, never a held game's: nothing else would let it go on.
+        while self.running.len() > 6
+            && let Some(n) = self.running.iter().rposition(|r| !self.is_frozen(r.win.hwnd))
+        {
+            self.running.remove(n);
+        }
         true
     }
 
@@ -1618,6 +1784,11 @@ impl App {
         if !self.qa && self.run_of(h).is_some() {
             // Only the one chosen goes on; other copies stay held until Sofa leaves the screen.
             self.unpause_one(shell::pid(h));
+            self.freeze_at = None;
+            self.thaw(Some(shell::pid(h)));
+            if self.run_of(h).and_then(|r| r.item).is_some_and(|i| self.items[i].category == "games") {
+                self.give_back_frozen();
+            }
             self.shell.hand_off();
             platform::focus_id(h);
         }
@@ -1626,7 +1797,7 @@ impl App {
 
     /// A window waits for its press to end (the loop keeps waking to check).
     pub fn resume_waiting(&self) -> bool {
-        self.resume_wait.is_some() || !self.ending.is_empty()
+        self.resume_wait.is_some() || self.freeze_at.is_some() || !self.ending.is_empty()
     }
 
     fn open_item(&mut self, i: usize, now: f64) {
@@ -1652,7 +1823,8 @@ impl App {
             crate::log(&format!("start {}: no window of its program found ({:x?})", it.id, self.program_windows()));
         }
         // One game at a time, unless the person wants both.
-        let other = self.running.iter().find(|r| r.item.is_some_and(|j| self.items[j].category == "games")).map(|r| r.win.hwnd);
+        // One that Quick Resume holds is no reason to ask.
+        let other = self.running.iter().find(|r| r.item.is_some_and(|j| self.items[j].category == "games") && !self.is_frozen(r.win.hwnd)).map(|r| r.win.hwnd);
         if it.category == "games"
             && let Some(h) = other
         {
@@ -1664,6 +1836,29 @@ impl App {
                 opts: vec![
                     Opt::new(format!("Close it and start {}", it.name), Act::SwitchClose(h, i)).icon("close"),
                     Opt::new(format!("Start {} as well", it.name), Act::SwitchBoth(i)).icon("play"),
+                    Opt::new("Cancel", Act::Close).icon("restart"),
+                ],
+                focus: 0,
+            });
+            return;
+        }
+        // A held game keeps its video memory: on a full card the next one would run slowly.
+        if it.category == "games"
+            && let Some((h, held, free)) = self.frozen_in_the_way()
+        {
+            sound::play(Sound::Open);
+            let current = self.run_name(h);
+            let body = match (held, free) {
+                (Some(held), Some(free)) => format!("It keeps {} of video memory and {} is free, so {} may run slowly.", crate::perf::gb(held), crate::perf::gb(free), it.name),
+                _ => format!("It keeps its video memory, so {} may run slowly.", it.name),
+            };
+            self.layers.push(Layer::Dialog {
+                title: format!("{current} is paused"),
+                body: format!("{body} Closing it loses what you have not saved."),
+                // The one that loses nothing comes first.
+                opts: vec![
+                    Opt::new(format!("Keep it paused and start {}", it.name), Act::SwitchBoth(i)).icon("play"),
+                    Opt::new(format!("Close it and start {}", it.name), Act::SwitchClose(h, i)).icon("close"),
                     Opt::new("Cancel", Act::Close).icon("restart"),
                 ],
                 focus: 0,
@@ -1739,6 +1934,9 @@ impl App {
             };
         if ok {
             sound::play(Sound::Launch);
+            if it.category == "games" {
+                self.give_back_frozen();
+            }
             if matches!(it.launch, Launch::Url(_) | Launch::AppsFolder(_) | Launch::Exec { .. }) {
                 self.launched = Some((it.id.clone(), epoch_ms()));
             }
@@ -1944,6 +2142,7 @@ impl App {
         if self.qa {
             return;
         }
+        self.let_all_go();
         self.shell.desktop = true;
         self.shell.hand_off();
         shell::to_desktop(self.shell.sofa);
@@ -1982,6 +2181,9 @@ impl App {
                     }
                 }
                 opts.push(Opt::new("Rename", Act::Rename(i)).icon("rename"));
+                if cfg!(windows) && it.category == "games" && !it.pause {
+                    opts.push(Opt::new("Quick Resume", Act::Quick(i)).icon("sleep").switch(it.quick).detail("The game stands still while you do something else. For games you play offline."));
+                }
                 let hidden = it.category == "hidden";
                 opts.push(Opt::new(if hidden { "Show again" } else { "Hide" }, Act::Hide(i, !hidden)).icon(if hidden { "show" } else { "hide" }));
                 let (title, sub) = (it.name.clone(), cat_label(&it.category).to_owned());
@@ -2229,6 +2431,8 @@ impl App {
     /// Enter on a physical keyboard: after typing it opens the first result (or finishes);
     /// after moving on the on-screen keys it presses the focused one.
     pub fn kb_enter(&mut self, now: f64) {
+        // What it opens (a question, the launch screen) must show without another key.
+        self.dirty = true;
         let Some(Layer::Keyboard(kb)) = self.layers.last() else { return };
         if !kb.typed || kb.result.is_some() {
             return self.kb_action(Action::Accept, now);
@@ -2495,6 +2699,25 @@ impl App {
                 let name = self.items[i].name.clone();
                 self.keyboard(KbPurpose::Rename(i), name);
             }
+            Act::Quick(i) => {
+                self.layers.pop();
+                let (on, name) = (!self.items[i].quick, self.items[i].name.clone());
+                if on && self.items[i].install_path.as_ref().is_some_and(|p| freeze::guarded(std::path::Path::new(p))) {
+                    self.toast("Quick Resume stays off", &format!("{name} comes with anti-cheat software."));
+                    return;
+                }
+                self.items[i].quick = on;
+                self.set_override(i, "quickResume", on.then_some(Value::Bool(true)));
+                if on {
+                    self.freeze_at = Some(now);
+                    self.toast(&format!("Quick Resume is on for {name}"), "Save first: a paused game is lost if the PC restarts.");
+                } else {
+                    if let Some(h) = self.running.iter().find(|r| r.item == Some(i)).map(|r| r.win.hwnd) {
+                        self.thaw(Some(shell::pid(h)));
+                    }
+                    self.toast(&format!("Quick Resume is off for {name}"), "It keeps running behind Sofa.");
+                }
+            }
             Act::Resume(h) => {
                 self.layers.pop();
                 self.resume(h, now);
@@ -2504,6 +2727,7 @@ impl App {
                 if !self.qa {
                     if matches!(act, Act::KillRun(_)) {
                         self.unpause_one(shell::pid(h));
+                        self.thaw(Some(shell::pid(h)));
                         shell::kill(h);
                     } else {
                         self.close_run(h, now);
@@ -2613,12 +2837,14 @@ impl App {
             }
             Act::Desktop => self.desktop(),
             Act::Quit => {
-                self.unpause();
+                self.let_all_go();
                 quit();
             }
             Act::Power(what) => {
                 self.layers.pop();
                 if !self.qa {
+                    // A held program cannot answer Windows' shutdown.
+                    self.let_all_go();
                     platform::restart(what == "shutdown");
                 }
             }
@@ -2741,6 +2967,7 @@ impl App {
             }
             self.adopt_programs();
             self.pause_programs();
+            self.freeze_at = Some(now + 700.0);
             if let Some(Layer::Launch { at, .. }) = self.layers.last()
                 && now - at > 300.0
             {
@@ -2752,6 +2979,7 @@ impl App {
             }
         } else {
             self.unpause();
+            self.freeze_at = None;
             self.unfocused_at = Some(now);
             // Something else took the screen first: nothing comes forward over it, and the keys
             // that were down come up in that window.
@@ -2882,6 +3110,7 @@ impl App {
         self.watch_pads(now);
         self.resume_tick(now);
         self.end_tick(now);
+        self.freeze_tick(now);
         self.sleep_tick(now);
         self.lights_tick(now);
         let m = self.motion() > 0.0;

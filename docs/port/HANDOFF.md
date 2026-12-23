@@ -18,6 +18,47 @@ points to, then `../../CLAUDE.md`.
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
 
+## Quick Resume (prototype, 2026-12-23, not released)
+
+- A Steam or other library game with **Quick Resume** switched on in its options
+  (`overrides.<id>.quickResume`, Windows only, off for every game) is held still 0.7 s after Sofa
+  comes forward, with the processes it started (`freeze.rs`, `App::freeze_tick`). It stays held
+  while another game runs, its card says Paused, and ✕ lets it go on. Starting a second game no
+  longer asks to close it.
+- When another game starts, the held ones give their memory back (`freeze::give_back`,
+  EmptyWorkingSet on its own thread). Their commit stays, so the page file must have room.
+- Never with anti-cheat software: the switch refuses a game whose folder holds some (`guarded`),
+  and nothing is held while an anti-cheat service runs (`GUARDS`). Both go by names, so an online
+  game with neither must be left off by the person.
+- Everything goes on when Sofa quits, goes to the desktop, restarts or shuts the PC down, or when
+  the game comes forward by itself (`thaw_front`). `cache\frozen.json` lists what is held, for the
+  next start of a Sofa that was ended.
+- Balatro (2026-12-23, held by `a_real_game_is_held_and_goes_on`, not through Sofa's own screen):
+  held four times for 12 s, survived each. No CPU time while held; 579 MB of memory to 0; its window
+  answered again in 2 ms, or 18 ms after giving its memory back. Its 803 MB of video memory stayed
+  taken the whole time (nothing else wanted it, so whether Windows moves it out is not known).
+- The Witcher 3 and Expedition 33 (2026-12-23, through Sofa itself, both at their main menus, RX 7800
+  XT): PS held each, the second started with no question, and Resume swapped between them. The
+  Witcher 3 gave back 2922 MB in 0.24 s; after 67 s held it was in front 0.26 s after the press and
+  answered at 0.33 s; Expedition 33 at 0.17 s and 0.20 s (its memory was not given back then: since
+  fixed, a swap between cards gives back too). Quitting Sofa let the held one go on. Video memory
+  stayed taken (2906 and 3749 MB) with the card never full, so a full card is still untried.
+- **A full card** (2026-12-23, RX 7800 XT, 16 GB): a test program with a window in front used 8, 11 and
+  13 GB of textures while The Witcher 3 was held with 2.9 GB. Windows took only 0.26 GB from the held
+  game; the program in front spilled into main memory instead (2.8 GB of its 11 GB). At 11 GB it drew 28
+  frames in 5 s, against 75 with no held game; at 8 GB, where everything fits, 120 both ways. The game
+  survived, answered at once and took its video memory back; no driver errors. So a held game costs the
+  next one its video memory.
+- **Sofa asks** (`App::frozen_in_the_way`, `freeze::in_the_way`) before starting a game when under 8 GB
+  (half of a smaller card) is free and a held game keeps 1 GB or more: keep it paused (first, it loses
+  nothing), close it, or cancel. What the next game needs is not known, so a small one asks too. Tried
+  with both games held: none at 10.8 GB free, asked at 7.3 GB; Cancel and Close it did as they say.
+- Fixed on the way (in 2.4.4 too): Enter on a keyboard in the search (`kb_enter`) opened a question
+  without drawing it until the next key.
+- Open: which games survive it, and how long a large game takes
+  to answer again. Measure with `qa\quick-resume.ps1` (M35). Not made: the picture of the moment
+  left on the card, Linux.
+
 ## New in 2.4.4
 
 - **Full mouse support.** `view.rs` records what can be pressed as it draws

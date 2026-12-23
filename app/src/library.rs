@@ -55,6 +55,9 @@ pub struct Item {
     /// `overrides.<id>.pause`: the program stands still while Sofa is in front, so it cannot
     /// read the controller behind it.
     pub pause: bool,
+    /// `overrides.<id>.quickResume`: Quick Resume holds the game while Sofa or another game has
+    /// the screen (`freeze.rs`).
+    pub quick: bool,
     pub project: Option<String>,
     pub confirm: bool,
     pub favorite: bool,
@@ -221,6 +224,7 @@ fn scan_steam(root: &Path) -> Vec<Item> {
                 exe: None,
                 program: false,
                 pause: false,
+            quick: false,
                 project: None,
                 confirm: false,
                 favorite: false,
@@ -300,6 +304,7 @@ fn scan_recomp(cache: &Path) -> Vec<Item> {
             icon_from: game_exe,
             program: false,
             pause: false,
+            quick: false,
             project,
             confirm: false,
             favorite: false,
@@ -504,6 +509,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             exe,
             program: false,
             pause: false,
+            quick: false,
             project: None,
             confirm: false,
             favorite: false,
@@ -532,6 +538,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             exe: None,
             program: false,
             pause: false,
+            quick: false,
             project: None,
             confirm: false,
             favorite: false,
@@ -554,6 +561,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
             exe: None,
             program: false,
             pause: false,
+            quick: false,
             project: None,
             confirm,
             favorite: false,
@@ -585,6 +593,7 @@ pub fn build(cache: &Path, overrides: &serde_json::Map<String, Value>, recent: &
                 it.program = true;
                 it.pause = ov.get("pause").and_then(Value::as_bool) == Some(true);
             }
+            it.quick = ov.get("quickResume").and_then(Value::as_bool) == Some(true);
             if let Some(c) = ov.get("cover").and_then(Value::as_str) {
                 it.art.capsule = Some(PathBuf::from(c));
                 it.art.custom = true;
@@ -688,6 +697,7 @@ mod tests {
             exe: None,
             program: false,
             pause: false,
+            quick: false,
             project: None,
             confirm: false,
             favorite: false,

@@ -368,7 +368,9 @@ impl App {
         let source = self.source_label(it);
         let run = self.running.iter().find(|r| r.item == Some(i));
         let page = run.map(|r| self.run_page(r.win.hwnd)).unwrap_or_default();
-        let meta = if running && !page.is_empty() {
+        let meta = if run.is_some_and(|r| self.is_frozen(r.win.hwnd)) {
+            "Paused  ·  Resume goes on where you left".into()
+        } else if running && !page.is_empty() {
             format!("Running  ·  {page}")
         } else if running {
             // How long this session has lasted: the couch loses track of time.
@@ -726,14 +728,15 @@ impl App {
         true
     }
 
-    /// "Running", top left of a tile: the amber dot is the state.
-    fn running_badge(&mut self, rect: Rect) {
+    /// "Running", top left of a tile: the amber dot is the state. "Paused" (Quick Resume holds
+    /// it) has a quiet one.
+    fn running_badge(&mut self, rect: Rect, held: bool) {
         let r = self.rem();
-        let label = "Running";
+        let label = if held { "Paused" } else { "Running" };
         let (lw, _) = self.gfx.measure(label, 0.875 * r, 500);
         let b = Rect::new(rect.x + 0.75 * r, rect.y + 0.75 * r, lw + 2.4 * r, 1.75 * r);
         self.gfx.fill(b, theme().deep.alpha(0.8), 0.875 * r);
-        self.gfx.fill(Rect::new(b.x + 0.7 * r, b.y + 0.625 * r, 0.5 * r, 0.5 * r), theme().accent, 0.25 * r);
+        self.gfx.fill(Rect::new(b.x + 0.7 * r, b.y + 0.625 * r, 0.5 * r, 0.5 * r), if held { theme().t3 } else { theme().accent }, 0.25 * r);
         self.gfx.text(label, b.x + 1.55 * r, b.y + 0.3 * r, lw + 4.0, 0.875 * r, 500, theme().t1, Align::Left, 0, 0.0);
     }
 
@@ -760,7 +763,8 @@ impl App {
                 let it = self.items[*i].clone();
                 self.tile_face(rect, base, Some(&it), None, &it.name, focused);
                 if self.item_running(*i) {
-                    self.running_badge(rect);
+                    let held = self.running.iter().any(|r| r.item == Some(*i) && self.is_frozen(r.win.hwnd));
+                    self.running_badge(rect, held);
                 }
                 if it.favorite {
                     let b = Rect::new(rect.right() - 2.5 * r, rect.y + 0.75 * r, 1.75 * r, 1.75 * r);
@@ -777,7 +781,7 @@ impl App {
                     None => (None, None),
                 };
                 self.tile_face(rect, base, item.as_ref(), icon, &name, focused);
-                self.running_badge(rect);
+                self.running_badge(rect, self.is_frozen(*h));
             }
             Tile::Social(s) => self.social_tile(s, rect, base, focused),
             Tile::Music(m) => self.music_tile(m, rect, base, focused),
