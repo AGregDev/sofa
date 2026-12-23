@@ -64,6 +64,7 @@ Windows, and on Linux it is an X11 program drawn on the CPU, with the same look.
 **A console home**
 - Starts with your PC and stays in front: the desktop, taskbar and Start menu never show unless you choose **Go to desktop**. The PS button brings Sofa back.
 - **PS button from any game or app** opens Home with that app first: resume, close or force close. Starting a second game asks first, and a game comes forward only once you let go of ✕, so it never reads the press.
+- **Quick Resume (new, Windows):** switch it on in an offline game's options, and PS pauses that game completely. Play something else, then go on exactly where you left. Sofa asks first when the graphics card has little room for both.
 - **Steam stays off the PS button** (and the Xbox button): Sofa switches off Steam's own setting for you, on Windows and Linux, and pushes Steam back down if it still grabs the screen.
 - **Picking something that is already open switches to it**, a launcher such as RecompLauncher included, instead of starting it again.
 - Home rows: Running, Discord voice, Jump back in, Favorites, Games, Media, Music and Apps, each long row ending in an "All ..." tile. The hero tells you how long a game has been running and your total Steam play time.

@@ -3,10 +3,10 @@
 Where Sofa stands, for the next session. Read [MAP.md](MAP.md) first, then the ADRs it
 points to, then `../../CLAUDE.md`.
 
-## State (2026-12-15, 2.4.3 released)
+## State (2026-12-23, 2.5.0 released)
 
-- Sofa 2.4.3 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
-  from `main` as v2.4.3 with `Sofa-Setup-2.4.3.exe` and `Sofa-Setup-2.4.3-x86_64.AppImage`. It
+- Sofa 2.5.0 is the native app (ADR-008) for Windows and, since 2.3, Linux (ADR-010), released
+  from `main` as v2.5.0 with `Sofa-Setup-2.5.0.exe` and `Sofa-Setup-2.5.0-x86_64.AppImage`. It
   passes the automated QA run (87 checks), `cargo test --workspace` and
   `cargo clippy --workspace --all-targets` with no warnings. The 2.4 manual checks (M27 to
   M31) and M1, M16, M17, M23 were reported passed on the TV; none on Linux hardware.
@@ -18,7 +18,7 @@ points to, then `../../CLAUDE.md`.
   `%APPDATA%\sofa`, and uninstalls from Installed apps (`Sofa.exe --uninstall`).
 - The 1.x features still missing are listed in `../../PRODUCT.md`, "Not yet in 2.x".
 
-## Quick Resume (prototype, 2026-12-23, not released)
+## New in 2.5.0: Quick Resume (2026-12-23)
 
 - A Steam or other library game with **Quick Resume** switched on in its options
   (`overrides.<id>.quickResume`, Windows only, off for every game) is held still 0.7 s after Sofa
