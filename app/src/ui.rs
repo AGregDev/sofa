@@ -1500,7 +1500,7 @@ impl App {
         }
     }
 
-    // ---------- Quick Resume (prototype) ----------
+    // ---------- Quick Resume ----------
 
     pub(crate) fn is_frozen(&self, h: isize) -> bool {
         self.frozen.iter().any(|f| f.pid == shell::pid(h))

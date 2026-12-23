@@ -37,7 +37,7 @@ to start a game or switch apps.
    comes from the games' own art. No lag while moving, no flicker, no surprises,
    and no memory taken from the game you are playing.
 
-## Features (2.4)
+## Features (2.5)
 
 - Home rows: Running, Discord voice, Jump back in, Favorites, Games, Media, Apps
   (each long row ends with an "All ..." tile). ○ on Home returns to the first tile.
@@ -69,6 +69,12 @@ to start a game or switch apps.
 - PS button home with the running app first; resume, close, force close; switch
   prompt when starting a second game. A game comes forward once ✕ is let go, so it
   never reads the press; one already open resumes from its tile too.
+- **Quick Resume** (Windows, new and off for every game; switch it on in a game's options): PS
+  pauses the game completely (no sound, no CPU or GPU work), its card says Paused, and Resume goes
+  on where you left, also after playing another game. The paused game gives its memory back when
+  another starts, but keeps its video memory: Sofa asks to keep or close it when the graphics card
+  has little room left. For games you play offline: one that comes with anti-cheat software is
+  refused, and an online game would disconnect. A paused game is lost if the PC restarts.
 - Stays in front: the desktop, taskbar, Start menu and Search showing up bring
   Sofa back; a full-screen game closing brings Sofa back. Go to desktop rests this
   until the PS button.
@@ -178,6 +184,7 @@ so glibc 2.31 or later.
   that draws through Wayland itself (GNOME's own apps, a browser started outside Sofa) gets no
   Running card, and PS over it opens Sofa without it first. GNOME offers no other way without a
   Shell extension; a small extension of Sofa's own is the planned fix.
+- **Quick Resume.**
 - **The guard.** A desktop or panel window coming forward brings Sofa back; GNOME's Activities
   overview and other Wayland surfaces cannot be seen, so they do not.
 - **Ctrl+Alt+H** from anywhere; the PS button and the Home key work.

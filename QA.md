@@ -185,7 +185,7 @@ New in 2.4:
 | M32 | Another program in front, Sofa closed: start Sofa from the Start menu and keep the mouse still. No spinning "starting" pointer stays over Sofa |
 | M33 | DualSense: Left on the quick menu's first control goes to Power, Right on Power to the first; on a Home row the same between its first and last tile; holding a direction stops at the end |
 | M34 | A tile with `program` and `pause` in `sofa.json`: open its program, press PS. The program stands still and silent, moving in Sofa does nothing in it, its card carries the tile's name; Resume continues it, Close ends it with no process left. Two copies open: two cards, both held |
-| M35 | Quick Resume (prototype): switch it on for an offline game, play, press PS. After a second it is silent, uses no CPU, and its card says Paused. Start another game: no question while the graphics card has 8 GB free (half of a smaller one), else Sofa asks to keep or close the paused one. Come back: the first goes on where it was. `qa\quick-resume.ps1 -Name <program>` shows memory and video memory. Quit Sofa, Go to desktop and Alt+Tab each let it go on |
+| M35 | Quick Resume: switch it on for an offline game, play, press PS. After a second it is silent, uses no CPU, and its card says Paused. Start another game: no question while the graphics card has 8 GB free (half of a smaller one), else Sofa asks to keep or close the paused one. Come back: the first goes on where it was. `qa\quick-resume.ps1 -Name <program>` shows memory and video memory. Quit Sofa, Go to desktop and Alt+Tab each let it go on |
 
 ## 6. Linux
 
@@ -262,6 +262,23 @@ Wayland first, then Ubuntu on Xorg, and an Arch-based system with KDE Plasma (Wa
 | LM18 | Performance: an NVIDIA card (proprietary driver) and an AMD card show their use and video memory as `nvidia-smi` and `amdgpu_top` do; an Intel card says it is not reported. The overlay stays over a Proton game on GNOME (Wayland and Xorg) and KDE |
 
 ## Results
+
+### 2.5.0 (2026-12-23)
+
+- Quick Resume (Windows, off for every game): a game switched on in its options stands still while
+  Sofa or another game has the screen. Enter on a keyboard in the search now draws the question it
+  opens.
+- Unit tests and clippy on both targets: all PASS, no warnings.
+- Automated UI run: 87 of 87 PASS, X1 included. One run of an earlier build failed C9 (the setting
+  did not change); the later runs passed, and the cause was not found. The option itself was
+  switched on and off in a QA run by hand: saved, and it says so.
+- Linux's run on the Quick Resume PR: PASS.
+- M35, in part, with The Witcher 3, Expedition 33 and Balatro at their main menus: held on PS, two
+  held at once, resumed, the question at 7.3 GB free, Quit lets a held game go on.
+- Build, install: `dist\Sofa-Setup-2.5.0.exe` (2.2 MB, version resource 2.5.0) installed over 2.4.4
+  without admin, settings kept; Installed apps shows 2.5.0 and Sofa started from it.
+- Not yet: Quick Resume during play and over hours, "Keep it paused" in the question with a real
+  game, Alt+Tab and Go to desktop with a held game, the other manual checks.
 
 ### 2.4.4 (2026-12-16)
 

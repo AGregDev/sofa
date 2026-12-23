@@ -1,4 +1,4 @@
-# Measures Quick Resume (prototype) on a real game, once a second, while you play:
+# Measures Quick Resume on a real game, once a second, while you play:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File qa\quick-resume.ps1 -Name DeadCells
 # -Name is the game's program without ".exe". Switch Quick Resume on in the game's options, play,
 # press PS, wait, start another game, come back. The summary comes after -Seconds (60), when the

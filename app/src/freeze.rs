@@ -1,4 +1,4 @@
-//! Quick Resume (prototype, Windows): a game the person marked stands still while Sofa or another
+//! Quick Resume (Windows): a game the person marked stands still while Sofa or another
 //! game has the screen, with its helper processes, and gives its memory back when another game
 //! starts. Off for every game until switched on in its options, and never with anti-cheat software
 //! around: that would look like tampering, and online games drop a player who stops answering.
